@@ -1,6 +1,6 @@
 # Roda os testes sozinho a cada pull request e a cada envio para a main.
 # O resultado aparece no próprio PR: verde, pode aceitar; vermelho, abra o link para ver o que quebrou.
-# As partidas dos robôs (test2.js completo, ~15 min) e o duelo em dois navegadores (test_online.js) continuam manuais.
+# As partidas dos robôs (test2.js completo, ~15 min), o duelo em dois navegadores (test_online.js) e as salas 3v3 continuam manuais.
 name: Testes
 on:
   pull_request:
@@ -22,6 +22,23 @@ jobs:
         run: node testes/test_duelo.js index.html
       - name: Regras (sem as partidas dos robôs)
         run: RAPIDO=1 node testes/test2.js index.html
+
+  tela:
+    name: Tela no navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instala o Playwright e o Chromium (versão fixa em testes/package.json)
+        working-directory: testes
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          npx playwright install --with-deps chromium
+      - name: Tela (teclas, câmera, controle, tutorial, som, cronômetro, níveis)
+        run: node testes/test_tela.js index.html
 
   servidor:
     name: Servidor de salas

@@ -57,7 +57,8 @@ async function partida(browser, semDireta, perda = 0) {
 }
 
 (async () => {
-  const browser = await chromium.launch(PROXY ? { proxy: { server: PROXY, bypass: 'localhost,127.0.0.1' } } : {});
+  // CHROME=<caminho> usa outro navegador; sem ela, o Chromium do Playwright (Windows, Linux ou Mac).
+  const browser = await chromium.launch({ ...(PROXY ? { proxy: { server: PROXY, bypass: 'localhost,127.0.0.1' } } : {}), ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
   console.log('--- com ligação direta'); await partida(browser, false);
   console.log('--- ligação direta perdendo 25% dos pacotes de turno'); await partida(browser, false, 0.25);
   console.log('--- sem ligação direta (rede restrita)'); await partida(browser, true);

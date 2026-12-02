@@ -1,6 +1,7 @@
 // O caminho de verdade: um cria a sala clicando, o amigo abre o link ?sala3=CODIGO. Uso: node sala_link.js <url> <foto.png>
 const { spawn } = require('child_process'), path = require('path'), os = require('os'), fs = require('fs'), sleep = ms => new Promise(r => setTimeout(r, ms));
-const abre = async (port, url) => { const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + path.join(os.tmpdir(), 'chrsl-' + port + '-' + Date.now()), 'about:blank']);
+const { chromeExe, chromeArgs } = require('./navegador');
+const abre = async (port, url) => { const ch = spawn(chromeExe(), chromeArgs(['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + path.join(os.tmpdir(), 'chrsl-' + port + '-' + Date.now()), 'about:blank']));
   let t; for (let i = 0; i < 80 && !t; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); } catch { } await sleep(250); }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const p = {}; ws.onmessage = m => { const d = JSON.parse(m.data); p[d.id]?.(d); };
   const send = (method, params = {}) => new Promise(r => { p[++id] = r; ws.send(JSON.stringify({ id, method, params })); }), ev = async e => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;

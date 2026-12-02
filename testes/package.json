@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Só para o GitHub instalar o Playwright dos testes de tela (node testes/test_tela.js).",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

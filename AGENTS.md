@@ -39,7 +39,10 @@ Quem abre o PR pode juntar. Exceção: mudança nas **regras**, na **sala online
 | Mexeu em | Rode |
 | --- | --- |
 | Qualquer coisa | `node testes/test_duelo.js index.html` e `RAPIDO=1 node testes/test2.js index.html` (o GitHub também roda no PR) |
+| Tela (teclas, câmera, menus, tutorial, som, cronômetro) | `node testes/test_tela.js index.html` (Playwright; o GitHub também roda no PR) |
 | Força de campeão, torre ou inimigo | `node testes/test2.js index.html` (robôs; de 30 min a 2 h) |
 | Sala 3v3 | com `python -m http.server 8000` ligado: `node testes/sala_3v3.js http://127.0.0.1:8000/index.html 4 <pasta das fotos>` e `node testes/sala_quedas.js http://127.0.0.1:8000/index.html` |
+
+Os testes de navegador acham o Chrome sozinhos (Windows, Linux ou Mac); para usar outro, `CHROME=<caminho do navegador>`. Fora do Windows eles usam o Chromium do Playwright (`npm install` em `testes/` e `npx playwright install chromium`, se ainda não tiver).
 
 Teste a sala na **porta 8000**. Em outra porta o servidor de salas recusa, e o teste passa pela reserva pública sem você perceber.

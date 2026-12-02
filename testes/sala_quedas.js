@@ -1,9 +1,10 @@
 // Quedas na sala 3v3: derruba conexões, congela quem criou, bloqueia servidores. Uso: node sala_quedas.js <url> [caso,caso]
 const { spawn } = require('child_process'), path = require('path'), os = require('os');
+const { chromeExe, chromeArgs } = require('./navegador');
 const URL0 = process.argv[2], SO = process.argv[3]?.split(','), sleep = ms => new Promise(r => setTimeout(r, ms));
 const ESPIA = `(() => { const W = window.WebSocket; window.__socks = []; window.__barra = null; window.WebSocket = class extends W { constructor(u, p) { if (window.__barra && window.__barra.test(u)) u = 'ws://127.0.0.1:9/'; super(u, p); window.__socks.push(this); } }; })()`;
 async function browser(port) {
-  const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${port}`, '--user-data-dir=' + path.join(os.tmpdir(), 'chrsq-' + port + '-' + Date.now()), 'about:blank']);
+  const ch = spawn(chromeExe(), chromeArgs(['--headless=new', `--remote-debugging-port=${port}`, '--user-data-dir=' + path.join(os.tmpdir(), 'chrsq-' + port + '-' + Date.now()), 'about:blank']));
   let t; for (let i = 0; i < 80; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); if (t) break; } catch { } await sleep(250); }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pend = {};
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } };
