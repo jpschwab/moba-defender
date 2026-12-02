@@ -114,6 +114,8 @@ button[aria-pressed="true"] { border-color: var(--gold-2); box-shadow: inset 0 0
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .overlay .card { margin: auto; max-width: 1040px; width: 100%; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .overlay .card > p { max-width: 560px; }
+.niveis { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 4px 0 2px; font-size: 13px; color: var(--muted); }
+.niveis button[aria-pressed="true"] { border-color: #c8a45a; color: #ffe9a0; background: rgba(200,164,90,.18); }
 .picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%; max-height: 62vh; overflow-y: auto; }
 @media (max-width: 1100px) { .picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1092,9 +1094,10 @@ const SIM = (() => {
   const CLASSIC_WAVES = 40; // o Clássico termina na rodada 40; o Survival não tem fim
   const SURV = { gold: 0.15, lateFrom: 60, late: 0.01 }; // Survival: ouro por abate × curva da rodada ^ gold; depois da rodada lateFrom, a vida das ondas ganha +late por rodada (como o freeplay do BTD6)
   const lateHp = (g, wave) => g.mode === 'survival' ? 1 + SURV.late * Math.max(0, wave - SURV.lateFrom) : 1;
-  function newGame(heroId = 'kaela', mode = 'classico', seed = 1) {
+  function newGame(heroId = 'kaela', mode = 'classico', seed = 1, nivel = 'normal') {
     if (!HEROES[heroId]) heroId = 'kaela';
-    const g = { mode, paidWave: 0, gold: BAL.gold0, lives: 20, maxLives: 20, wave: 0, maxWave: mode === 'classico' ? CLASSIC_WAVES : Infinity, state: 'play', t: 0, countdown: 20, // começa sozinho: a rodada 1 sai em 20 s (o botão adianta)
+    if (mode !== 'classico' || !NIVEIS[nivel]) nivel = 'normal';
+    const g = { mode, nivel, paidWave: 0, gold: BAL.gold0, lives: NIVEIS[nivel].lives, maxLives: NIVEIS[nivel].lives, wave: 0, maxWave: mode === 'classico' ? CLASSIC_WAVES : Infinity, state: 'play', t: 0, countdown: 20, // começa sozinho: a rodada 1 sai em 20 s (o botão adianta)
       enemies: [], towers: [], shots: [], events: [], queue: [], nextId: 1, kills: 0, leaked: 0, towersLost: 0,
       neutrals: [], camps: newCamps(), runeT: 0, seed: seed | 0, godAt: LAIRT.first, godLast: null, godNext: null, godWarn: false,
       zones: [], tbuffs: [], pending: [], sendIncome: 0, sentChamp: 0,
@@ -1177,9 +1180,17 @@ const SIM = (() => {
 
   // chamar a rodada antes da hora rende ouro: 1 por segundo poupado, com teto
   const ROUND_GOLD = n => 25 + 3 * n; // ouro garantido no fim de cada rodada
+  // níveis do Clássico: vida dos inimigos, ouro (abates e fim de rodada) e vidas do Núcleo. O Normal é o jogo de sempre; os outros modos ignoram o nível.
+  const NIVEIS = {
+    facil: { name: 'Fácil', hp: 0.8, gold: 1.15, lives: 25 },
+    normal: { name: 'Normal', hp: 1, gold: 1, lives: 20 },
+    dificil: { name: 'Difícil', hp: 1.3, gold: 0.92, lives: 15 },
+    lendario: { name: 'Lendário', hp: 1.65, gold: 0.85, lives: 10 },
+  };
+  const nivelDe = g => NIVEIS[g.nivel] || NIVEIS.normal;
   function payRound(g) { // fim da rodada: ouro fixo e, no Survival, juros de 5% do ouro guardado (até 10 × rodada); uma vez por rodada
     if (!g.wave || g.paidWave >= g.wave || g.duel) return;
-    g.paidWave = g.wave; const base = ROUND_GOLD(g.wave), juros = g.mode === 'survival' ? Math.min(Math.floor(g.gold * 0.05), 10 * g.wave) : 0;
+    g.paidWave = g.wave; const base = Math.round(ROUND_GOLD(g.wave) * nivelDe(g).gold), juros = g.mode === 'survival' ? Math.min(Math.floor(g.gold * 0.05), 10 * g.wave) : 0;
     g.gold += base + juros; g.events.push({ k: 'roundgold', gold: base, juros });
   }
   const earlyBonus = g => g.state === 'play' && g.wave > 0 ? Math.min(Math.round(g.countdown), 15 + g.wave * 2) : 0;
@@ -1204,7 +1215,7 @@ const SIM = (() => {
 
   function spawn(g, type, wave, lane, d = 0, lvl = 0) {
     const E = ENEMIES[type], [x, y, a] = posAt(LANES[lane], d);
-    const hp = E.invader ? HEROES[E.invader].lv(lvl || 1).hp * 1.25 : E.hp * (E.boss ? bossScale(wave) : E.champ ? champScale(wave) : hpScale(wave)) * lateHp(g, wave);
+    const hp = (E.invader ? HEROES[E.invader].lv(lvl || 1).hp * 1.25 : E.hp * (E.boss ? bossScale(wave) : E.champ ? champScale(wave) : hpScale(wave)) * lateHp(g, wave)) * nivelDe(g).hp;
     const e = { id: g.nextId++, type, lane, hp, maxHp: hp, d, x, y, ang: a, speed: E.speed * BAL.speed, slow: 0, slowT: 0, stunT: 0, wave, hcd: 1, acd: 0.6, fighting: false };
     if (E.invader) { e.lvl = lvl || 1; e.cdmg = HEROES[E.invader].lv(e.lvl).dmg * 1.15; }
     g.enemies.push(e); return e;
@@ -1238,7 +1249,7 @@ const SIM = (() => {
     if (e.hp <= 0 && e.hero && e.revive && !(e.reviveAt > g.t)) { e.hp = e.maxHp * 0.4; e.reviveAt = g.t + 120; e.view.events.push({ k: 'revive', x: e.x, y: e.y }); return dealt; }
     if (e.hp <= 0) {
       if (e.hero) { e.hp = 0; e.dead = true; e.respawn = Math.min(30, 6 + 1.2 * e.lvl); /* renascer demora mais no fim da partida */ e.tx = e.ty = null; e.focus = null; e.view.events.push({ k: 'herodown', x: e.x, y: e.y }); } // campeão do outro time cai e renasce na base dele
-      const gold = Math.round(E.bounty * BAL.bounty * (1 + (g.goldP || 0)) * (g.mode === 'survival' && !E.neutral ? hpScale(e.wave || 1) ** SURV.gold : 1) * (g.duel && src ? src === g.coreSrc ? 0.25 : src.sock != null ? 0.5 : 1 : 1)); /* no duelo, o que morre no Núcleo ou na torre paga pouco: empurrar a rota não pode enriquecer quem só defende */ g.kills++; if (src) src.kills++; // ** só nos modos sozinhos (Survival)
+      const gold = Math.round(E.bounty * BAL.bounty * nivelDe(g).gold * (1 + (g.goldP || 0)) * (g.mode === 'survival' && !E.neutral ? hpScale(e.wave || 1) ** SURV.gold : 1) * (g.duel && src ? src === g.coreSrc ? 0.25 : src.sock != null ? 0.5 : 1 : 1)); /* no duelo, o que morre no Núcleo ou na torre paga pouco: empurrar a rota não pode enriquecer quem só defende */ g.kills++; if (src) src.kills++; // ** só nos modos sozinhos (Survival)
       const T = matesOf(g), meu = src === g.hero || (src && src.sock != null), n = T.length; // em time: soldado e Núcleo dividem o prêmio; abate do campeão ou da torre é de quem fez, com parte para quem está perto
       if (n > 1 && !meu) for (const V of T) { V.gold += Math.ceil(gold / n); gainXp(V, E.bounty / n); }
       else { g.gold += gold; gainXp(g, E.bounty); if (n > 1) for (const V of T) if (V !== g && !V.hero.dead && hyp(V.hero.x - e.x, V.hero.y - e.y) <= 650) { gainXp(V, E.bounty * 0.5); if (e.hero) V.gold += Math.round(gold * 0.5); } }
@@ -1879,7 +1890,7 @@ const SIM = (() => {
 
   API = { setMap, MAPA, SLOTS_J, LAIR, LAIRT, GOD_IDS, JUNGLE, SORTE, newTeam, viewsOf, BAL, W, H, BASE, SPAWN, MOUTH, LANES, LANE_ROUTES, LANE_NAMES, RIVER, CAMPS, SOCKETS, SOCK_BONUS, posAt, distTo, laneDist, ENEMIES, TOWERS, ORDER, TOWER_HP, HEROES, HERO_IDS, MAX_LVL, heroStats, xpTo,
     ITEMS, ITEM_SLOTS, TIERS, BUILDS, roleKey, buyPlan, suggest, owns, TALENTS, TALENT_BY_ID, GODS, godCount, heroHit, talentTier, talentPending, buyItem, sellItem, pickTalent,
-    exactMath: { hyp, atan2, sin, cos }, roundGroups, rawGroups, HORDE, CLASSIC_WAVES, SURV, lateHp, ROUND_GOLD, roundLanes, hpScale, newGame, HERO_DEF, heroDef, defPts: pts, defCut: cut, towerAt, canPlace, place, levelStats, stats, upgradeCost, upgrade, sellValue, sell,
+    exactMath: { hyp, atan2, sin, cos }, roundGroups, rawGroups, HORDE, CLASSIC_WAVES, SURV, lateHp, ROUND_GOLD, NIVEIS, roundLanes, hpScale, newGame, HERO_DEF, heroDef, defPts: pts, defCut: cut, towerAt, canPlace, place, levelStats, stats, upgradeCost, upgrade, sellValue, sell,
     CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL }; return API;
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
@@ -2030,6 +2041,7 @@ const store = {
 };
 
 let heroId = store.get('hero', 'kaela'); if (!SIM.HEROES[heroId]) heroId = 'kaela';
+let nivel = store.get('nivel', 'normal'); if (!SIM.NIVEIS[nivel]) nivel = 'normal'; // dificuldade do Clássico, guardada neste navegador
 let g = SIM.newGame(heroId);
 let hitStop = 0, speed = 1, paused = false, buildType = null, buildPreview = null, selected = null, selSock = null, hover = null, aiming = false, amode = false, hoverU = null;
 let fx = [], shake = 0, coreHit = 0, time = 0, fdt = 0; // fdt: passo de tempo do quadro para as animações (0 em pausa)
@@ -3232,8 +3244,8 @@ function refresh(force) {
 }
 
 function hudUpdate() {
-  const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
-  set('#s-lives', `${g.lives}/${g.maxLives}`); set('#s-gold', g.gold); set('#s-wave', g.mode === 'classico' ? `${g.wave}/${g.maxWave}` : g.wave);
+  const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; }, set2 = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };
+  set('#s-lives', `${g.lives}/${g.maxLives}`); set('#s-gold', g.gold); { const lb = $('#s-wave').previousElementSibling; set2(lb, g.mode === 'classico' && g.nivel && g.nivel !== 'normal' ? `Rodada · ${SIM.NIVEIS[g.nivel].name}` : 'Rodada'); } set('#s-wave', g.mode === 'classico' ? `${g.wave}/${g.maxWave}` : g.wave);
   $('#s-core').style.width = (g.lives / g.maxLives * 100) + '%';
   const bw = $('#b-wave'), bonus = SIM.earlyBonus(g), done = g.wave >= g.maxWave || g.state === 'won' || g.state === 'lost';
   const label = done ? 'Última rodada' : g.wave === 0 ? `Rodada 1 em ${Math.ceil(g.countdown)}s · começar já` : `Rodada ${g.wave + 1} em ${Math.ceil(g.countdown)}s · +${bonus}`;
@@ -3514,7 +3526,7 @@ const semente = () => Math.floor(Math.random() * 2147483647);
 function newRun(mode = 'classico', mapa = 'normal') {
   useMap(mapa); if (!duel.on) document.body.classList.remove('duel');
   $('#packs').hidden = false; if (!pvp.active) $('#pvpbar').hidden = true;
-  g = SIM.newGame(heroId, mode, semente()); selected = null; selSock = null; buildType = null; aiming = false; fx = []; speed = 1; paused = false; invSig = ''; modal.hidden = true;
+  g = SIM.newGame(heroId, mode, semente(), nivel); selected = null; selSock = null; buildType = null; aiming = false; fx = []; speed = 1; paused = false; invSig = ''; modal.hidden = true;
   $('#b-speed').textContent = 'Velocidade 1×'; $('#b-pause').textContent = 'Pausar'; $('#b-pause').setAttribute('aria-pressed', 'false');
   overlay.hidden = true; refresh(true); if (R3) centerOn(g.hero.x + 220, g.hero.y - 140); else centerOn(800, 860); // no 3D a vista é mais fechada: começa no campeão
 }
@@ -3528,7 +3540,7 @@ function endGame() {
   const nome = SIM.HEROES[g.hero.id].name, min = Math.floor(g.t / 60);
   if (g.mode === 'classico') {
     const won = g.state === 'won', wins = store.get('classicWins', 0) + (won ? 1 : 0); if (won) store.set('classicWins', wins);
-    showOverlay(`<h2>${won ? 'Vitória!' : 'O Núcleo caiu'}</h2><div class="rule"></div><p>${won ? `Você segurou as ${g.maxWave} rodadas com ${g.lives} ${g.lives === 1 ? 'vida' : 'vidas'} no Núcleo, em ${min} min.` : `O Núcleo caiu na rodada ${g.wave} de ${g.maxWave}.`} ${g.kills} inimigos abatidos, ${nome} no nível ${g.hero.lvl}.</p>
+    showOverlay(`<h2>${won ? 'Vitória!' : 'O Núcleo caiu'}</h2><div class="rule"></div><p>${won ? `Você segurou as ${g.maxWave} rodadas no ${SIM.NIVEIS[g.nivel || 'normal'].name} com ${g.lives} ${g.lives === 1 ? 'vida' : 'vidas'} no Núcleo, em ${min} min.` : `O Núcleo caiu na rodada ${g.wave} de ${g.maxWave}.`} ${g.kills} inimigos abatidos, ${nome} no nível ${g.hero.lvl}.</p>
       <p class="note">${won ? `Vitórias no Clássico: ${wins}. Quer ir além? Experimente o Survival, com ondas sem fim.` : 'No Clássico a partida termina na rodada ' + g.maxWave + '.'}</p>
       <div class="row"><button class="primary" id="o-again">Jogar de novo</button></div>`);
     $('#o-again').onclick = () => showSelect(); return;
@@ -3544,11 +3556,13 @@ function showSelect() { // tela de escolha do campeão
   const best = store.get('best', 0), wins = store.get('classicWins', 0);
   showOverlay(`<img class="emb-big" src="arte/emblema.png" alt=""><h2>MOBA Defender</h2><p class="sub2">Arena das Três Rotas</p><div class="rule"></div><p>Três rotas e uma horda. Escolha seu campeão, erga torres e segure o Núcleo: no <b>Clássico</b>, até a rodada 40; no <b>Survival</b>, pelo maior número de rodadas que conseguir. Ou desafie alguém online.</p>
     <div class="picks">${SIM.HERO_IDS.map(id => { const D = SIM.HEROES[id]; return `<button class="pick" data-hero="${id}" aria-pressed="${id === heroId}"><canvas width="144" height="144"></canvas><span class="pn">${D.name}</span><span class="tag role role-${D.role.toLowerCase()}"><img src="arte/funcao_${ROLE_IC[D.role.toLowerCase()]}.png" alt="">${D.role}</span><span class="pb">${D.blurb}</span><span class="pa"><b>Q</b> ${D.q.name} · <b>W</b> ${D.w.name} · <b>R</b> ${D.r.name}</span></button>`; }).join('')}</div>
+    <div class="niveis" role="group" aria-label="Dificuldade do Clássico">Dificuldade do Clássico: ${Object.entries(SIM.NIVEIS).map(([k, v]) => `<button data-nivel="${k}" aria-pressed="${k === nivel}" title="Inimigos com ${Math.round(v.hp * 100)}% de vida, ${Math.round(v.gold * 100)}% do ouro e ${v.lives} vidas no Núcleo">${v.name}</button>`).join('')}</div>
     <div class="row"><button class="primary" id="o-start" title="40 rodadas, com fim">Clássico · 40 rodadas</button><button class="primary" id="o-survival" title="Ondas sem fim; o campeão, o ouro, o Núcleo e as torres continuam crescendo">Survival · sem fim</button><button id="o-3v3" class="pvpbtn" title="Mapa grande, três contra três: com bots ou com até 6 amigos">3v3 · mapa grande</button><button id="o-online" class="pvpbtn">Arena contra bot ou online</button></div>${wins || best ? `<p class="note">${[wins ? `Vitórias no Clássico: ${wins}` : '', best ? `Recorde no Survival: ${best} ${best === 1 ? 'rodada' : 'rodadas'}` : ''].filter(Boolean).join(' · ')}</p>` : ''}`);
   overlay.querySelectorAll('.pick').forEach(b => {
     portrait(b.querySelector('canvas').getContext('2d'), b.dataset.hero, 144);
     b.onclick = () => { heroId = b.dataset.hero; store.set('hero', heroId); overlay.querySelectorAll('.pick').forEach(o => o.setAttribute('aria-pressed', String(o === b))); };
   });
+  overlay.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { nivel = b.dataset.nivel; store.set('nivel', nivel); overlay.querySelectorAll('[data-nivel]').forEach(o => o.setAttribute('aria-pressed', String(o === b))); });
   $('#o-start').onclick = () => { sound.wake(); newRun('classico'); };
   $('#o-survival').onclick = () => { sound.wake(); newRun('survival'); };
   $('#o-online').onclick = () => { sound.wake(); pvpRender(); $('#d-pvp').showModal(); };
