@@ -85,4 +85,37 @@ const novo = (a = 'brann', b = 'varek') => SIM.newDuel(a, b);
   for (let i = 0; i < 30 * 20; i++) SIM.step(g, DT); const e = g.enemies.find(e => e.type === 'inv_' + g.arena.hero); assert(e, 'campeão do bot no mapa');
   const x0 = e.x, y0 = e.y; for (let i = 0; i < 30 * 6; i++) SIM.step(g, DT); assert(Math.hypot(e.x - x0, e.y - y0) > 5, 'o bot anda sozinho');
 }
+{ // defesa e aceleração em pontos (formato dos MOBAs), teto suave de velocidade de ataque, e armadura dos campeões crescendo por nível
+  const near = (a, b, m) => assert(Math.abs(a - b) < 0.005, `${m}: ${a.toFixed(3)} (esperado ${b.toFixed(3)})`);
+  const g1 = SIM.newGame('kaela'); g1.hero.items = ['couro']; near(SIM.heroStats(g1.hero).dr, 0.08, 'uma fonte sozinha vale o mesmo que antes');
+  const g2 = SIM.newGame('brann'), h2 = g2.hero; h2.items = ['titan', 'couraca']; h2.talents = ['bronze', 'estrat', 'egide']; h2.buffs = [{ T: 5, dr: 0.35 }]; // 3 de Atena: Égide + Favor de Atena
+  const dr = SIM.heroStats(h2).dr; assert(dr > 0.55 && dr < 0.68, 'somar fontes rende cada vez menos em %, sem teto: ' + dr.toFixed(2));
+  h2.items.push('grevas'); assert(SIM.heroStats(h2).dr > dr, 'mais defesa sempre ajuda (antes travava em 70%)');
+  const g3 = SIM.newGame('kaela'), h3 = g3.hero; h3.items = ['amuleto']; h3.talents = ['furia', 'mensag', 'miseric', 'ira', 'senhor', 'asas']; // Amuleto (10%) + Asas de Hermes (35%)
+  near(SIM.heroStats(h3).q.cd / SIM.HEROES.kaela.q.cd, 100 / (100 + SIM.defPts(0.1) + SIM.defPts(0.35)), 'aceleração em pontos: nada se perde num teto');
+  const g4 = SIM.newGame('ragna'), h4 = g4.hero; h4.items = ['tempestade', 'arcoc', 'aladas']; h4.talents = ['ligeiro', 'carnica', 'miseric', 'ira', 'senhor', 'avatar']; h4.buffs = [{ T: 5, rateMul: 1.8 }]; h4.hp = 1;
+  const base = SIM.HEROES.ragna.lv(h4.lvl).rate; assert(SIM.heroStats(h4).rate >= base / 4 - 1e-9, 'velocidade de ataque para em 4× a base');
+  const M = novo('kaela', 'brann'), hr = M.r.hero, golpe = lvl => { hr.lvl = lvl; hr.hp = hr.maxHp = 1e6; run(M, 0.04); const v = hr.hp; SIM.hurt(M.b, hr, 100, 'magic', 0, null); return v - hr.hp; };
+  const d1 = golpe(1), d18 = golpe(18); near(d1 / 100, SIM.defCut(11 + 53.85), 'no nível 1 o campeão apanha como antes');
+  assert(d18 < d1 * 0.8, `a resistência cresce com o nível: ${d1.toFixed(1)} → ${d18.toFixed(1)} de 100`);
+}
+console.log('defesa em pontos ok');
+{ // regras só dos modos sozinhos não valem no duelo: venda a 100% na mesma rodada e resistência a controle das ondas
+  const M = novo(), { r } = M; r.gold = 5000; run(M, 9);
+  const S = SIM.SOCKETS.find(S => SIM.canPlace(r, S.id, 'sentinel')), t = SIM.place(r, S.id, 'sentinel');
+  assert(SIM.sellValue(t, r) === Math.floor(t.spent * 0.7), 'no duelo a venda é sempre 70%, mesmo na rodada em que a torre foi construída');
+  run(M, 3); const s = M.r.allies.find(a => a.hp > 0); assert(s, 'há soldado vermelho no duelo');
+  s.stunT = 0.3; s.hp = s.maxHp = 1e6; const h = M.b.hero; h.x = s.x - 120; h.y = s.y; h.qcd = 0; // Brann (azul) salta no soldado: Investida atordoa 1,2 s
+  assert(SIM.cast(M.b, 'q', s.x, s.y) && s.stunT > 0.9, 'soldado do duelo já atordoado tem o atordoamento renovado (regra antiga): ' + s.stunT.toFixed(2));
+}
+{ // matemática exata: dentro das regras só + − × ÷ e Math.sqrt (iguais em qualquer navegador); Math.hypot/sin/cos/atan2/** e sorteio ficam de fora
+  const regras = html.match(/<script id="sim">([\s\S]*?)<\/script>/)[1].split('\n'), proibido = /Math\.(hypot|sin|cos|tan|asin|acos|atan2?|exp|expm1|log\w*|pow|cbrt|sinh|cosh|tanh|random)\b|\*\*|Date\b|performance\./;
+  const ruins = regras.map((l, i) => [i + 1, l]).filter(([, l]) => proibido.test(l.replace(/\/\/.*$/, '')) && !/só nos modos sozinhos/.test(l)); // a marca libera contas que nunca rodam no duelo
+  assert(!ruins.length, 'conta que pode variar entre navegadores dentro das regras:\n' + ruins.map(([i, l]) => `  linha ${i} do bloco de regras: ${l.trim().slice(0, 90)}`).join('\n'));
+  const E = SIM.exactMath; let pior = 0;
+  for (let i = 0; i < 2000; i++) { const t = (i / 2000 - 0.5) * 30, x = Math.cos(i) * 900, y = Math.sin(i * 1.7) * 900;
+    pior = Math.max(pior, Math.abs(E.sin(t) - Math.sin(t)), Math.abs(E.cos(t) - Math.cos(t)), Math.abs(E.atan2(y, x) - Math.atan2(y, x)), Math.abs(E.hyp(x, y) - Math.hypot(x, y)) / 1000); }
+  assert(pior < 1e-9, 'as contas exatas batem com as do navegador: diferença ' + pior);
+}
+console.log('matemática exata ok');
 console.log('duelo ok');
