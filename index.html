@@ -4212,7 +4212,7 @@ function duelCmd(k, a) { // um comando meu: entra na fila e só vale daqui a alg
 function duelExec(c, V) { // roda um comando de um time, no ponto de vista dele; o que vem do outro computador é dado conferido, não ordem
   if (!Array.isArray(c) || !V) return; const [k, a, b, d] = c, num = v => typeof v === 'number' && isFinite(v), tw = () => V.towers.find(t => t.id === a);
   try {
-    if (k === 'bot') V.bot = true; // quem saiu da partida vira bot
+    if (k === 'bot') { if (V.team) V.bot = true; } // quem saiu do 3v3 vira bot; no duelo 1v1 não existe bot (o bot do 3v3 precisa do lugar no time), então o pedido é recusado
     else if (k === 'place') { if (num(a) && typeof b === 'string' && Object.hasOwn(SIM.TOWERS, b)) SIM0.place(V, a, b); }
     else if (k === 'upgrade') { const t = tw(); if (t) SIM0.upgrade(V, t, b === 'a' || b === 'b' ? b : undefined); }
     else if (k === 'sell') { const t = tw(); if (t) SIM0.sell(V, t); }
