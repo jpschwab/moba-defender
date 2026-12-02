@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style></head><body><title>MOBA Defender</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1620"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="arte/icone-apple-180.png"></head><body><title>MOBA Defender</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -422,6 +422,8 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
         <button id="b-tals" title="Talentos já escolhidos nesta partida e bônus dos patronos">Talentos escolhidos</button>
         <button id="b-tut" title="Mostrar de novo as dicas das primeiras rodadas">Rever dicas</button>
         <button id="b-sons" title="Ouvir cada som do jogo">Ouvir os sons</button>
+        <button id="b-instalar" hidden title="Instala o jogo neste aparelho: abre em tela cheia, com ícone próprio">Instalar o jogo</button>
+        <button id="b-offline" hidden title="Baixa toda a arte agora (cerca de 30 MB) para jogar sozinho sem internet">Guardar para jogar sem internet</button>
       </div></details>
       <button id="b-pvp" class="pvpbtn" title="Jogar contra outra pessoa">Online</button>
       <button id="b-wave" class="primary" title="Chamar a próxima rodada (N)">Iniciar rodada 1</button>
@@ -436,7 +438,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <label class="cfgchk"><input type="checkbox" id="cfg-quick"> Mira rápida <small>(a tecla da habilidade lança direto onde está o mouse, sem o segundo clique)</small></label>
   <label class="cfgchk"><input type="checkbox" id="cfg-release"> Lançar ao soltar a tecla <small>(segure a tecla da habilidade para ver onde ela vai cair e solte para lançar onde está o mouse; a mira rápida, se ligada, tem a vez)</small></label>
   <h4>Teclas <small>clique numa ação e aperte a tecla nova</small></h4>
-  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="atual">Atual (padrão)</button> <button data-preset="proposto" title="Habilidades em Q W E (R também vale), Espaço segurado prende a câmera no campeão, P pausa, D melhora, X vende, S para">Proposto</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
+  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="padrao" title="Habilidades em Q W E (R também vale), Espaço segurado acompanha o campeão, P pausa, D melhora, X vende, S para">Padrão (Q W E)</button> <button data-preset="antigo" title="O mapa de antes: habilidades em Q W R, Espaço pausa, C centraliza, U melhora, S vende, H para">Antigo (Q W R)</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
   <div class="cfgkeys" id="cfg-keys"></div>
   <div class="row"><button id="cfg-reset">Voltar ao padrão</button><button class="primary" onclick="this.closest('dialog').close()">Fechar</button></div></dialog>
 <dialog id="d-sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
@@ -2570,14 +2572,14 @@ function drawEnemy(c, e) {
   const framed = !!ANIM[AKEY[e.type] || e.type], M = bodyMotion(e, size, stunned ? 0 : moved, E.flying, framed), ly = E.flying ? M.bob : 0;
   if (stunned) M.rot = Math.sin(time * 18 + eid) * .08;
   const born = Math.min(1, (time - e._t0) / .45), ease = 1 - (1 - born) ** 3; // surge do portal
-  c.save(); c.translate(e.x, e.y);
+  const dx = afX(e), dy = afY(e); c.save(); c.translate(e.x + dx, e.y + dy);
   c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(0, 1, size * .3 * (1 + ly / 120), size * .11 * (1 + ly / 120), 0, 0, Math.PI * 2); c.fill();
   if (E.champ || E.boss) { c.save(); c.globalCompositeOperation = 'lighter'; const r = size * (.7 + .06 * Math.sin(time * 4 + eid)), au = c.createRadialGradient(0, -size * .4, 4, 0, -size * .4, r); au.addColorStop(0, E.boss ? 'rgba(255,140,60,.28)' : 'rgba(255,70,50,.3)'); au.addColorStop(1, 'rgba(255,40,30,0)'); c.fillStyle = au; circle(c, 0, -size * .4, r); c.fill(); c.restore(); }
   if (E.god) { c.save(); c.globalCompositeOperation = 'lighter'; const r = size * (.75 + .05 * Math.sin(time * 2.4)), au = c.createRadialGradient(0, -size * .45, 6, 0, -size * .45, r); au.addColorStop(0, `rgba(${E.god.col},.38)`); au.addColorStop(1, `rgba(${E.god.col},0)`); c.fillStyle = au; circle(c, 0, -size * .45, r); c.fill();
     c.strokeStyle = `rgba(${E.god.col},.7)`; c.lineWidth = 3; c.setLineDash([16, 10]); c.lineDashOffset = -time * 24; c.beginPath(); c.ellipse(0, 2, size * .48, size * .2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
   if (e.sorte) { const sc = e.sorte === 2 ? '255,210,80' : '130,255,190'; c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${sc},${.65 + .3 * Math.sin(time * 5)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 2, size * .42, size * .18, 0, 0, Math.PI * 2); c.stroke(); const au = c.createRadialGradient(0, -size * .4, 4, 0, -size * .4, size * .7); au.addColorStop(0, `rgba(${sc},.3)`); au.addColorStop(1, `rgba(${sc},0)`); c.fillStyle = au; circle(c, 0, -size * .4, size * .7); c.fill(); c.restore(); } // bicho raro brilha
   drawSpr(c, e.type, M.ox, ly + (E.flying ? 0 : M.bob) + M.oy, size * (.8 + .2 * ease), { fx: e._fx, sx: M.sx, sy: M.sy, rot: M.rot, alpha: 1, flash: e._flash, frame: pickFrame(e, E.flying, stunned, size) });
-  if (e.burnT > 0 && Math.random() < fdt * 25) fx.push({ k: 'p', add: true, x: e.x + (Math.random() - .5) * size * .4, y: e.y + ly - size * (.2 + Math.random() * .5), vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 40, col: Math.random() < .5 ? '255,150,50' : '255,90,30', s: 3, life: .45, max: .45 });
+  if (e.burnT > 0 && Math.random() < fdt * 25) fx.push({ k: 'p', add: true, x: e.x + dx + (Math.random() - .5) * size * .4, y: e.y + dy + ly - size * (.2 + Math.random() * .5), vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 40, col: Math.random() < .5 ? '255,150,50' : '255,90,30', s: 3, life: .45, max: .45 });
   if (e.burnT > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,120,40,${.25 + .1 * Math.sin(time * 20 + eid)})`; c.beginPath(); c.ellipse(0, ly - size * .4, size * .28, size * .42, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
   if (e.slow > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(80,160,230,.28)'; c.beginPath(); c.ellipse(0, ly - size * .42, size * .3, size * .44, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
   if (stunned) { c.fillStyle = '#ffe08a'; for (let i = 0; i < 3; i++) { const a2 = time * 6 + i * 2.1; circle(c, Math.cos(a2) * 11, ly - size * .95 + Math.sin(a2) * 4, 2.4); c.fill(); } }
@@ -2585,12 +2587,51 @@ function drawEnemy(c, e) {
 }
 function drawBar(c, e) {
   const E = ENEMIES[e.type], named = E.boss || E.champ || E.neutral; if (e.hp >= e.maxHp && !named) return;
-  const w = E.god ? 110 : E.boss ? 76 : E.champ ? 58 : Math.max(22, E.r * 2 + 10), h = named ? 6 : 4, x = e.x - w / 2, y = e.y + lift(e) - ESIZE[e.type] * .9 - 6, f = Math.max(0, e.hp / e.maxHp);
+  const w = E.god ? 110 : E.boss ? 76 : E.champ ? 58 : Math.max(22, E.r * 2 + 10), h = named ? 6 : 4, bx = e.x + afX(e), x = bx - w / 2, y = e.y + afY(e) + lift(e) - ESIZE[e.type] * .9 - 6, f = Math.max(0, e.hp / e.maxHp);
   c.fillStyle = 'rgba(5,5,5,.85)'; c.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
   e._gh = e._gh == null || e._gh < f ? f : Math.max(f, e._gh - fdt * .7); c.fillStyle = 'rgba(255,236,210,.8)'; c.fillRect(x, y, w * e._gh, h); // rastro do golpe
   const hg = c.createLinearGradient(0, y, 0, y + h); hg.addColorStop(0, '#f0735e'); hg.addColorStop(1, '#a3241c'); c.fillStyle = hg; c.fillRect(x, y, w * f, h);
   if (e.maxHp > 150) { c.fillStyle = 'rgba(0,0,0,.55)'; const step = e.maxHp > 1500 ? 500 : 100; for (let v = step; v < e.maxHp; v += step) c.fillRect(x + w * v / e.maxHp, y, 1, h); }
-  if (named) { c.font = '700 11px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; const nm = e.hero && e.view._nick ? `${SIM.HEROES[e.id].name} · ${e.view._nick}` : (e.sorte ? SIM.SORTE[e.sorte].name === 'Dourado' ? '★ Dourado · ' : '✦ Abençoado · ' : '') + E.name.split(',')[0]; c.strokeText(nm, e.x, y - 5); c.fillStyle = E.god ? `rgb(${E.god.col})` : e.sorte === 2 ? '#ffd76a' : E.neutral ? '#c8f0a0' : E.champ ? '#ffb4a4' : '#f2c9a0'; c.fillText(nm, e.x, y - 5); }
+  if (named) { c.font = '700 11px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; const nm = e.hero && e.view._nick ? `${SIM.HEROES[e.id].name} · ${e.view._nick}` : (e.sorte ? SIM.SORTE[e.sorte].name === 'Dourado' ? '★ Dourado · ' : '✦ Abençoado · ' : '') + E.name.split(',')[0]; c.strokeText(nm, bx, y - 5); c.fillStyle = E.god ? `rgb(${E.god.col})` : e.sorte === 2 ? '#ffd76a' : E.neutral ? '#c8f0a0' : E.champ ? '#ffb4a4' : '#f2c9a0'; c.fillText(nm, bx, y - 5); }
+}
+
+/* afastamento só no desenho: inimigo colado em outro se abre para o lado da rota (perpendicular a ang), no máximo .8 do raio.
+   Fica em _ox/_oy, suavizado no tempo; x/y continuam os de verdade (regras e conferência do online não veem nada disso). */
+const AFASTA = { cel: 40, max: .8, vai: 8, volta: 1.5, perto: 1.35 }, afGrade = new Map(), afLista = [];
+const afX = e => e._ox || 0, afY = e => e._oy || 0;
+function afastaPode(e) { const E = ENEMIES[e.type]; return !!E && !E.flying && !E.boss && !E.champ && !E.god && !E.invader && !e.hero && e.hp > 0; } // voadores, chefes e campeões ficam onde estão
+function afastaInimigos() { // a cada quadro: grade espacial (cada um só olha as 9 casas em volta), nada de todos contra todos
+  const C = AFASTA.cel; afGrade.clear(); afLista.length = 0;
+  for (const e of g.enemies) {
+    if (!afastaPode(e)) { if (e._ox || e._oy) e._ox = e._oy = 0; continue; }
+    const px = e.x + afX(e), py = e.y + afY(e), k = Math.floor(px / C) * 65536 + Math.floor(py / C);
+    e._ax = px; e._ay = py; let b = afGrade.get(k); if (!b) afGrade.set(k, b = []); b.push(e); afLista.push(e);
+  }
+  if (!fdt) return; // pausado: fica como está
+  const kv = 1 - Math.exp(-fdt * AFASTA.vai), kb = 1 - Math.exp(-fdt * AFASTA.volta);
+  for (const e of afLista) {
+    const r = ENEMIES[e.type].r || 10, nx = -Math.sin(e.ang || 0), ny = Math.cos(e.ang || 0), cx = Math.floor(e._ax / C), cy = Math.floor(e._ay / C);
+    let push = 0, near = false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const b = afGrade.get((cx + i) * 65536 + cy + j); if (!b) continue;
+      for (const o of b) {
+        if (o === e) continue;
+        const min = r + (ENEMIES[o.type].r || 10), vx = e._ax - o._ax, vy = e._ay - o._ay, d2 = vx * vx + vy * vy;
+        if (d2 >= min * min * AFASTA.perto * AFASTA.perto) continue; near = true; if (d2 >= min * min) continue;
+        const lat = vx * nx + vy * ny, s = Math.abs(lat) > .01 ? Math.sign(lat) : (e.id < o.id ? -1 : 1); // no mesmo ponto: o número decide o lado, sempre igual
+        push += s * (1 - Math.sqrt(d2) / min);
+      }
+    }
+    const M = r * AFASTA.max * (typeof e.id === 'number' ? .75 + .25 * (e.id * .618034 % 1) : 1), cur = afX(e) * nx + afY(e) * ny; // limite muda um pouco de um para outro: dois no canto não ficam um em cima do outro
+    const alvo = push ? Math.max(-M, Math.min(M, cur + push * r)) : near ? cur : 0, k = push || near ? kv : kb; // ainda perto: segura; longe de todos: volta devagar para a rota
+    let ox = afX(e) + (nx * alvo - afX(e)) * k, oy = afY(e) + (ny * alvo - afY(e)) * k; const L = Math.hypot(ox, oy);
+    if (L > M) { ox *= M / L; oy *= M / L; } else if (L < .01) ox = oy = 0;
+    e._ox = ox; e._oy = oy;
+  }
+}
+function unitAtTela(x, y) { // inimigo sob o mouse onde ele aparece: põe o afastamento por um instante, pergunta à regra e devolve os números exatos
+  const S = []; for (const e of g.enemies) if (e._ox || e._oy) { S.push([e, e.x, e.y]); e.x += e._ox; e.y += e._oy; }
+  try { return SIM.unitAt(g, x, y); } finally { for (const [e, x0, y0] of S) { e.x = x0; e.y = y0; } }
 }
 
 /* ---------- campeões jogáveis ---------- */
@@ -2808,7 +2849,7 @@ function draw() {
   }
   if (g.hero.focus != null && !g.hero.dead) { // alvo marcado
     const u = findUnit(g.hero.focus) || (g.ecore?.id === g.hero.focus ? g.ecore : g.etowers?.find(t => t.id === g.hero.focus));
-    if (u) { c.save(); c.strokeStyle = `rgba(255,70,50,${.6 + .3 * Math.sin(time * 8)})`; c.lineWidth = 2.5; c.setLineDash([8, 6]); c.lineDashOffset = -time * 30; c.beginPath(); c.ellipse(u.x, u.y + 2, u.ecore ? 70 : 24, u.ecore ? 28 : 10, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+    if (u) { c.save(); c.strokeStyle = `rgba(255,70,50,${.6 + .3 * Math.sin(time * 8)})`; c.lineWidth = 2.5; c.setLineDash([8, 6]); c.lineDashOffset = -time * 30; c.beginPath(); c.ellipse(u.x + afX(u), u.y + afY(u) + 2, u.ecore ? 70 : 24, u.ecore ? 28 : 10, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
   } else if (g.hero.tx != null) { c.strokeStyle = 'rgba(120,220,140,.7)'; c.lineWidth = 2; c.beginPath(); c.ellipse(g.hero.tx, g.hero.ty, 10, 5, 0, 0, Math.PI * 2); c.stroke(); }
 
   { // área de cura do seu cristal: anel no chão, mais forte quando o campeão está dentro
@@ -2838,12 +2879,13 @@ function draw() {
     c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${col},${(on ? .55 : .25) + .2 * Math.sin(time * 2.5 + S.id)})`; c.lineWidth = on ? 3 : 2;
     c.beginPath(); c.ellipse(S.x, S.y + 4, 40, 17, 0, 0, Math.PI * 2); c.stroke(); c.restore();
   }
+  afastaInimigos();
   const ents = []; // tudo o que fica em pé, em ordem de profundidade (y): [y, x, desenho]
   if (g.duel) for (const [list, mine] of [[g.gates, true], [g.egates, false]]) for (const t of list) ents.push([t.y, t.x, () => drawGate(c, t, mine)]);
   ents.push([SIM.MOUTH[1] - 40, SIM.MOUTH[0], () => drawPortal(c)]); // sempre atrás dos inimigos: eles aparecem assim que saem
   for (const t of g.towers) ents.push([t.y, t.x, () => drawTower(c, t.type, t.lvl, t.x, t.y, t.ang, time, t.spec, t)]);
   for (const m of g.neutrals) ents.push([m.y, m.x, () => drawEnemy(c, m)]);
-  for (const e of g.enemies) if (!ENEMIES[e.type].flying) ents.push([e.y, e.x, () => drawEnemy(c, e)]);
+  for (const e of g.enemies) if (!ENEMIES[e.type].flying) ents.push([e.y + afY(e), e.x + afX(e), () => drawEnemy(c, e)]); // onde aparece (afastado dos colados)
   if (g.arena || g.duel) {
     for (const a of g.allies) ents.push([a.y, a.x, () => { c.save(); c.strokeStyle = 'rgba(90,180,255,.8)'; c.lineWidth = 2; c.beginPath(); c.ellipse(a.x, a.y + 1, 13, 5.5, 0, 0, Math.PI * 2); c.stroke(); sprTint = 'ally'; drawEnemy(c, a); sprTint = null; c.restore(); }]);
     for (const t of g.etowers) ents.push([t.y, t.x, () => { c.save(); c.fillStyle = 'rgba(255,60,40,.28)'; c.beginPath(); c.ellipse(t.x, t.y + 4, 34, 14, 0, 0, Math.PI * 2); c.fill(); sprTint = 'foe'; drawTower(c, t.type, t.lvl, t.x, t.y, t.ang, time, t.spec || null, t); sprTint = null; c.restore(); }]);
@@ -2875,7 +2917,7 @@ function draw() {
     else coreBar(g.ecore, 'Núcleo do bot', true);
   }
   if (!g.hero.dead) for (const b of g.hero.buffs) { const h = g.hero; upright(c, h.x, h.y, () => vfxFrame(c, ABV[h.id][b.slot], h.x, h.y + 14, 130, Math.min(1, b.T / .5) * .85, 'bottom')); }
-  if (hoverU) { const u = hoverU, r = u.ecore ? 70 : u.etower ? 38 : u.hero ? 26 : 20; c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(255,80,60,${.75 + .2 * Math.sin(time * 10)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(u.x, u.y + 2, r, r * .45, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } // inimigo sob o mouse
+  if (hoverU) { const u = hoverU, r = u.ecore ? 70 : u.etower ? 38 : u.hero ? 26 : 20; c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(255,80,60,${.75 + .2 * Math.sin(time * 10)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(u.x + afX(u), u.y + afY(u) + 2, r, r * .45, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } // inimigo sob o mouse, onde ele aparece
   { // avisos no chão: onde um golpe vai cair
     const warn = (x, y, r, k, foe) => { c.save(); c.globalCompositeOperation = 'lighter'; const col = foe ? '255,70,50' : '110,200,255';
       c.fillStyle = `rgba(${col},${.08 + .14 * k})`; c.strokeStyle = `rgba(${col},.85)`; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, r, r * .55, 0, 0, Math.PI * 2); c.fill(); c.stroke();
@@ -2917,7 +2959,7 @@ function draw() {
     c.restore();
   }
   for (const e of g.enemies) if (ENEMIES[e.type].flying) upright(c, e.x, e.y, () => drawEnemy(c, e));
-  for (const e of g.enemies) upright(c, e.x, e.y, () => drawBar(c, e));
+  for (const e of g.enemies) upright(c, e.x + afX(e), e.y + afY(e), () => drawBar(c, e));
   for (const m of g.neutrals) upright(c, m.x, m.y, () => drawBar(c, m));
 
   const fxOne = f => { // efeitos
@@ -3370,7 +3412,7 @@ cv.addEventListener('pointerdown', ev => {
 function clickMark(x, y, foe) { fx.push({ k: 'ring', add: true, flat: true, x, y, r: foe ? 30 : 16, col: foe ? '255,70,50' : '120,255,150', w: 2.5, life: .35, max: .35 }); } // resposta na hora ao clique
 function faceTo(x, y) { const h = g.hero; if (h && !h.dead) { h._face = Math.cos(Math.atan2(y - h.y, x - h.x)); h._faceT = time + .4; } }
 function hoverUpdate() { // quem está sob o mouse agora (para o contorno e o cursor)
-  hoverU = hover && !buildType && g.state === 'play' ? SIM.unitAt(g, hover.x, hover.y) : null;
+  hoverU = hover && !buildType && g.state === 'play' ? unitAtTela(hover.x, hover.y) : null;
   if (hoverU && hoverU.hp <= 0) hoverU = null;
   cv.classList.toggle('alvo', !!hoverU && !amode && !aiming); cv.classList.toggle('amove', amode);
 }
@@ -3394,9 +3436,9 @@ cv.addEventListener('wheel', ev => {
 }, { passive: false });
 function zoomTick(dt) { if (!zoomGoal) return; const G = zoomGoal, z = Math.abs(G.z - cam.z) < G.z * 0.002 ? G.z : cam.z + (G.z - cam.z) * (1 - Math.exp(-dt * 16)); if (z === G.z) zoomGoal = null; zoomAt(G.sx, G.sy, z); }
 function order(p) { // clique de mover/atacar (direito, ou esquerdo no chão): marca na hora e o campeão já vira
-  const u = SIM.unitAt(g, p.x, p.y), m = amode && !u; amode = false; tut.moved = true;
+  const u = unitAtTela(p.x, p.y), m = amode && !u; amode = false; tut.moved = true;
   if (m) SIM.attackMove(g, p.x, p.y); else SIM.orderAt(g, p.x, p.y, u?.id);
-  clickMark(u ? u.x : p.x, u ? u.y : p.y, !!u || m); faceTo(p.x, p.y);
+  clickMark(u ? u.x + afX(u) : p.x, u ? u.y + afY(u) : p.y, !!u || m); faceTo(p.x, p.y);
 }
 cv.addEventListener('contextmenu', ev => { ev.preventDefault(); const p = worldAt(ev); aiming = false; order(p); refresh(); });
 cv.addEventListener('pointerup', ev => {
@@ -3408,7 +3450,7 @@ cv.addEventListener('pointerup', ev => {
   if (showMini && s.sx >= M.x && s.sx <= M.x + M.w && s.sy >= M.y && s.sy <= M.y + M.h) { centerOn((s.sx - M.x) / M.w * W, (s.sy - M.y) / M.h * H); return; } // minimapa: pula para lá
   const p = worldAt(ev);
   if (aiming) { SIM.cast(g, aiming, p.x, p.y); faceTo(p.x, p.y); aiming = false; refresh(); return; }
-  const S = !buildType && !amode && SIM.unitAt(g, p.x, p.y) ? null : sockAt(p); // inimigo em cima de plataforma: o clique é ataque, não seleção
+  const S = !buildType && !amode && unitAtTela(p.x, p.y) ? null : sockAt(p); // inimigo em cima de plataforma: o clique é ataque, não seleção
   if (S) {
     const t = SIM.towerAt(g, S.id);
     if (t) { selected = t; selSock = null; buildType = null; }
@@ -3416,7 +3458,7 @@ cv.addEventListener('pointerup', ev => {
     else { selSock = selSock === S.id ? null : S.id; selected = null; }
   } else {
     selected = null; selSock = null; buildType = null;
-    if (leftMove || amode || SIM.unitAt(g, p.x, p.y)) order(p); // com a opção desligada, o esquerdo ainda ataca e ainda faz o atacar andando
+    if (leftMove || amode || unitAtTela(p.x, p.y)) order(p); // com a opção desligada, o esquerdo ainda ataca e ainda faz o atacar andando
   }
   refresh();
 });
@@ -3628,9 +3670,9 @@ soundLabel();
 }
 
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
-const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], stop: ['Parar', 'h'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
-  talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'u'], sell: ['Vender torre', 's'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', ' '], speed: ['Velocidade', 'f'],
-  center: ['Centralizar no campeão (segure para manter)', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
+const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'e'], amove: ['Atacar andando', 'a'], stop: ['Parar', 's'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
+  talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'd'], sell: ['Vender torre', 'x'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', 'p'], speed: ['Velocidade', 'f'],
+  center: ['Centralizar no campeão (segure para manter)', ' '], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
 const KEY_FIXED = new Set(['escape', 'enter', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 let KEYS = {};
 function keysLoad() { const saved = store.get('keys', {}) || {}; KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = typeof saved[a] === 'string' && saved[a] && !KEY_FIXED.has(saved[a]) ? saved[a] : d; }
@@ -3639,11 +3681,11 @@ const keyName = k => k === ' ' ? 'Espaço' : k.length === 1 ? k.toUpperCase() : 
 const keyAct = k => Object.keys(KEYS).find(a => KEYS[a] === k);
 const keyOf = ev => { const m = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || ''); return m ? m[1] : (ev.key || '').toLowerCase(); }; // a tecla física: Shift+1 continua sendo 1
 const comAtalho = ev => ev.ctrlKey || ev.altKey || ev.metaKey; // Ctrl/Alt/Cmd + tecla é do navegador (salvar, recarregar...), não do jogo
-const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R mudou de tecla: R, livre, continua lançando ela
+const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R está no E (padrão): o R, livre, continua lançando ela
 // conjuntos prontos de teclas: partem do padrão e trocam só o que está listado (ações que não existirem nesta versão ficam de fora)
 const KEY_PRESETS = {
-  atual: {},
-  proposto: { r: 'e', stop: 's', sell: 'x', upgrade: 'd', center: ' ', pause: 'p' }, // tudo do combate ao alcance da mão esquerda parada em Q W E / A S D
+  padrao: {}, // Q W E / A S D: tudo do combate ao alcance da mão esquerda parada; Espaço segurado acompanha o campeão, P pausa
+  antigo: { r: 'r', stop: 'h', upgrade: 'u', sell: 's', center: 'c', pause: ' ' }, // o mapa de antes da v78 (Q W R, Espaço pausa)
   canhoto: { q: 'p', w: 'o', r: 'i', amove: 'l', stop: 'k', upgrade: 'j', sell: '.', center: ' ', pause: 'q', follow: 't', shop: 'n', buy: 'h', talent: 'y', wave: 'b', speed: 'g', mini: 'm', t1: '0', t2: '9', t3: '8', t4: '7', t5: '6' }, // mouse na mão esquerda, teclado na direita
 };
 function keysPreset(id) { KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = d; for (const [a, k] of Object.entries(KEY_PRESETS[id] || {})) if (a in KEY_DEF) KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
@@ -3947,7 +3989,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v76'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v79'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4498,6 +4540,29 @@ $('#tut-ok').onclick = () => { const T = TUT[tut.i]; if (tutPause && !T?.info) {
 $('#tut-skip').onclick = tutEnd;
 $('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false, seen: new Set() }); $('#opts').open = false; };
 document.addEventListener('click', ev => { const o = $('#opts'); if (o.open && !o.contains(ev.target)) o.open = false; }); // o menu Opções fecha ao clicar fora
+
+/* ---------- app instalável (PWA): instalar pelo navegador, tela cheia e jogar sozinho sem internet ----------
+   O sw.js guarda o que o jogo baixa; o nome do cache leva o VERSAO, então cada versão nova começa com cache novo.
+   No localhost o service worker fica desligado (a não ser com ?pwa=1), para quem está mexendo no jogo não ver arte velha. */
+const pwaLigado = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('pwa'));
+if (pwaLigado) addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(VERSAO)).catch(err => console.warn('service worker não registrou', err));
+  navigator.serviceWorker.ready.then(() => { $('#b-offline').hidden = false; });
+});
+let pedidoInstalar = null; // o navegador oferece instalar: guardamos o pedido e mostramos o botão no menu Opções
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); pedidoInstalar = ev; $('#b-instalar').hidden = false; });
+addEventListener('appinstalled', () => { pedidoInstalar = null; $('#b-instalar').hidden = true; fx.push({ k: 'banner', txt: 'Jogo instalado', sub: 'Ele abre em tela cheia pelo ícone, e o modo sozinho funciona sem internet.', life: 3.5, max: 3.5 }); });
+$('#b-instalar').onclick = async () => { $('#opts').open = false; if (!pedidoInstalar) return; pedidoInstalar.prompt(); try { await pedidoInstalar.userChoice; } catch {} pedidoInstalar = null; $('#b-instalar').hidden = true; };
+$('#b-offline').onclick = async () => { // baixa de uma vez toda a arte, os sons e a trilha; o service worker guarda cada arquivo
+  $('#opts').open = false; const b = $('#b-offline'); if (b.disabled) return; b.disabled = true;
+  animCarrega(Object.keys(ANIM_K)); vfxCarrega(Object.keys(VFX_META)); fetch('som/trilha.mp3').catch(() => {});
+  const box = document.createElement('div'); box.hidden = true; document.body.append(box); // as mesmas imagens que a loja e os talentos usam
+  box.innerHTML = Object.keys(SIM.ITEMS).map(itemImg).join('') + Object.keys(SIM.TALENT_BY_ID).map(id => `<img src="arte/talentos/${id}.jpg" alt="">`).join('');
+  const conta = async () => { try { return (await (await caches.open('moba-' + VERSAO)).keys()).length; } catch { return 0; } };
+  let antes = -1, parado = 0;
+  while (parado < 3) { await new Promise(r => setTimeout(r, 1000)); const n = await conta(); b.textContent = `Guardando… ${n} arquivos`; parado = n === antes ? parado + 1 : 0; antes = n; }
+  box.remove(); b.textContent = 'Guardado para jogar sem internet ✓'; fx.push({ k: 'banner', txt: 'Pronto para jogar sem internet', sub: `${antes} arquivos guardados neste aparelho. O online continua precisando de internet.`, life: 4, max: 4 });
+};
 
 /* ---------- laço principal ---------- */
 let last = performance.now();
