@@ -1424,6 +1424,10 @@ const SIM = (() => {
     const h = g.hero; if (h.dead || !isFinite(x) || !isFinite(y)) return false;
     moveHero(g, x, y); h.focus = null; h.amove = true; h.ax = h.tx; h.ay = h.ty; g.events.push({ k: 'amove', x, y }); return true;
   }
+  function stop(g) { // parar: o campeão fica onde está (e, parado, ataca quem entrar no alcance, como sempre)
+    const h = g.hero; if (h.dead) return false;
+    h.tx = h.ty = null; h.focus = null; h.amove = false; h.ax = h.ay = null; h.buf = null; g.events.push({ k: 'stop' }); return true;
+  }
   function orderAt(g, x, y, id) { // clique no mapa: num inimigo, ataca; no chão, anda. id: quem estava sob o mouse na hora do clique (no online o comando chega depois)
     const h = g.hero; if (h.dead) return null; h.amove = false;
     const u = (id != null && hostiles(g).find(e => e.id === id && e.hp > 0 && !e.dead)) || unitAt(g, x, y); if (!u) { moveHero(g, x, y); return null; }
@@ -1887,7 +1891,7 @@ const SIM = (() => {
   API = { setMap, MAPA, SLOTS_J, LAIR, LAIRT, GOD_IDS, JUNGLE, SORTE, newTeam, viewsOf, BAL, W, H, BASE, SPAWN, MOUTH, LANES, LANE_ROUTES, LANE_NAMES, RIVER, CAMPS, SOCKETS, SOCK_BONUS, posAt, distTo, laneDist, ENEMIES, TOWERS, ORDER, TOWER_HP, HEROES, HERO_IDS, MAX_LVL, heroStats, xpTo,
     ITEMS, ITEM_SLOTS, TIERS, BUILDS, roleKey, buyPlan, suggest, owns, TALENTS, TALENT_BY_ID, GODS, godCount, heroHit, talentTier, talentPending, buyItem, sellItem, pickTalent,
     exactMath: { hyp, atan2, sin, cos }, roundGroups, rawGroups, HORDE, CLASSIC_WAVES, SURV, lateHp, ROUND_GOLD, roundLanes, hpScale, newGame, HERO_DEF, heroDef, defPts: pts, defCut: cut, towerAt, canPlace, place, levelStats, stats, upgradeCost, upgrade, sellValue, sell,
-    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL }; return API;
+    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, stop, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL }; return API;
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
 </script>
@@ -2819,6 +2823,7 @@ function draw() {
       c.fillStyle = `rgba(${col},${.08 + .14 * k})`; c.strokeStyle = `rgba(${col},.85)`; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, r, r * .55, 0, 0, Math.PI * 2); c.fill(); c.stroke();
       c.fillStyle = `rgba(${col},.25)`; c.beginPath(); c.ellipse(x, y, r * k, r * .55 * k, 0, 0, Math.PI * 2); c.fill(); c.restore(); };
     const h = g.hero;
+    if (amode && !h.dead) { c.save(); c.strokeStyle = 'rgba(255,130,95,.9)'; c.fillStyle = 'rgba(255,110,80,.07)'; c.lineWidth = 3.5; c.setLineDash([14, 10]); c.lineDashOffset = -time * 20; c.beginPath(); c.arc(h.x, h.y, SIM.heroStats(h).range, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore(); } // atacar andando: mostra até onde o campeão alcança
     if (!h.dead) for (const e of g.enemies) { const E = ENEMIES[e.type]; if (E.invader && e.hp > 0 && !e.flee && e.scd != null && e.scd < .8 && Math.hypot(h.x - e.x, h.y - e.y) < 260) warn(h.x, h.y, 110, 1 - e.scd / .8, true); }
     for (const m of g.neutrals) for (const a of m.marks || []) warn(a.x, a.y, a.r, Math.max(0, Math.min(1, 1 - (a.at - g.t) / 1.3)), true); // pedaço de céu caindo
     for (const [list, foe] of SIM.viewsOf(g).map(V => [V.pending, !!g.side && V.side !== g.side])) for (const m of list) warn(m.x, m.y, m.A.r, Math.max(0, Math.min(1, 1 - (m.at - g.t) / (m.A.delay || 1))), foe);
@@ -3211,8 +3216,8 @@ function refresh(force) {
     const D = TOWERS[t.type], P = t.spec && D.specs[t.spec], c = SIM.upgradeCost(t), last = t.lvl === (t.max || 4), choose = t.lvl === 2;
     const N = last || choose ? null : SIM.stats({ ...t, lvl: t.lvl + 1 });
     const bonus = t.bonus ? `<p class="bonus ${t.bonus}">${t.bonus === 'hill' ? 'Na colina: +30% de alcance, e acerta inimigos voadores com qualquer torre.' : 'No altar rúnico: +30% de dano e atira 25% mais rápido.'}</p>` : '';
-    const specs = choose ? `<p class="muted">Nível 4: escolha a especialização desta torre.</p><div class="specs">${['a', 'b'].map(k => { const Q = D.specs[k], qc = Q.levels[0].cost;
-      return `<button data-spec="${k}" ${g.gold < qc ? 'disabled' : ''}><b>${Q.name}</b><span>${Q.desc}</span><span class="cs">${qc} ouro</span></button>`; }).join('')}</div>` : '';
+    const specs = choose ? `<p class="muted">Nível 4: escolha a especialização desta torre.</p><div class="specs">${['a', 'b'].map((k, i) => { const Q = D.specs[k], qc = Q.levels[0].cost;
+      return `<button data-spec="${k}" ${g.gold < qc ? 'disabled' : ''}><b>${Q.name} ${kb('t' + (i + 1))}</b><span>${Q.desc}</span><span class="cs">${qc} ouro</span></button>`; }).join('')}</div>` : '';
     info.innerHTML = `<h3>${P ? P.name : D.name} · nível ${t.lvl + 1}/${(t.max || 4) + 1}</h3>${P ? `<p class="muted">${P.desc}</p>` : ''}${statRows(t.type, SIM.stats(t), N)}${bonus}
       <p class="muted" id="dealt">Vida ${Math.ceil(t.hp)}/${t.maxHp} · ${Math.round(t.dealt)} de dano · ${t.kills} abates</p>
       <div class="modes">${Object.entries(MODES).map(([k, v]) => `<button data-mode="${k}" aria-pressed="${t.mode === k}">Mirar: ${v}</button>`).join('')}</div>${specs}
@@ -3275,7 +3280,17 @@ let follow = store.get('follow', false), edgeScroll = store.get('edge', true), m
 function setFollow(on, quiet) { follow = on; store.set('follow', on); if (!quiet) fx.push({ k: 'banner', txt: on ? 'Câmera seguindo o campeão' : 'Câmera solta', sub: `Tecla ${keyName(KEYS.follow)} ou Opções > Configurações`, life: 1.4, max: 1.4 }); if ($('#cfg-follow')) $('#cfg-follow').checked = on; }
 addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; mouseX = ev.clientX; mouseY = ev.clientY; mouseIn = ev.target === cv; }); // rolagem pela borda: só com mouse de verdade e em cima do mapa (não em cima dos botões, nem com toque)
 document.documentElement.addEventListener('mouseleave', () => { mouseIn = false; }); addEventListener('blur', () => { mouseIn = false; });
+let rHold = null; // botão direito segurado: o campeão vai seguindo o mouse
+function holdTick() {
+  if (!rHold || !g || g.hero.dead || g.state !== 'play' || !overlay.hidden || !modal.hidden || aiming || amode || buildType) return;
+  const now = performance.now(); if (now - rHold.at < 100) return; // no máximo 10 ordens por segundo (no online cada uma é um comando)
+  const p = worldAt(rHold); if (rHold.x != null && Math.hypot(p.x - rHold.x, p.y - rHold.y) < 24) return;
+  rHold.at = now; rHold.x = p.x; rHold.y = p.y; SIM.orderAt(g, p.x, p.y); faceTo(p.x, p.y);
+}
+addEventListener('pointermove', ev => { if (rHold && ev.pointerType === 'mouse') { if (ev.buttons & 2) { rHold.clientX = ev.clientX; rHold.clientY = ev.clientY; } else rHold = null; } });
+addEventListener('pointerup', ev => { if (ev.button === 2) rHold = null; }); addEventListener('blur', () => { rHold = null; });
 cv.addEventListener('pointerdown', ev => {
+  if (ev.button === 2 && ev.pointerType === 'mouse') rHold = { clientX: ev.clientX, clientY: ev.clientY, at: 0, x: null, y: null };
   const p = screenAt(ev); ptrs.set(ev.pointerId, p);
   if (ptrs.size === 1) drag = { ...p, w: worldAt(ev), moved: false, btn: ev.button }; // o ponto agarrado acompanha o dedo
   else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.sx - b.sx, a.sy - b.sy) || 1, z: cam.z }; if (drag) drag.moved = true; }
@@ -3326,7 +3341,7 @@ cv.addEventListener('pointerup', ev => {
   if (S) {
     const t = SIM.towerAt(g, S.id);
     if (t) { selected = t; selSock = null; buildType = null; }
-    else if (buildType) { if (SIM.place(g, S.id, buildType)) { buildType = null; selected = SIM.towerAt(g, S.id); } }
+    else if (buildType) { if (SIM.place(g, S.id, buildType) && !ev.shiftKey) { buildType = null; selected = SIM.towerAt(g, S.id); } } // com Shift: continua construindo a mesma torre
     else { selSock = selSock === S.id ? null : S.id; selected = null; }
   } else {
     selected = null; selSock = null; buildType = null;
@@ -3436,7 +3451,7 @@ soundLabel();
 }
 
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
-const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
+const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], stop: ['Parar', 'h'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
   talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'u'], sell: ['Vender torre', 's'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', ' '], speed: ['Velocidade', 'f'],
   center: ['Centralizar no campeão (segure para manter)', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
 const KEY_FIXED = new Set(['escape', 'enter', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
@@ -3463,7 +3478,7 @@ function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a 
   for (const [id, a, txt] of [['#b-pause', 'pause', 'Pausar'], ['#b-speed', 'speed', 'Velocidade'], ['#b-wave', 'wave', 'Chamar a próxima rodada']]) { const el = $(id); if (el) el.title = `${txt} (${keyName(KEYS[a])})`; }
   const sk = $('#b-shopi kbd'); if (sk) sk.textContent = keyName(KEYS.shop); const tk = $('#b-talent kbd'); if (tk) tk.textContent = keyName(KEYS.talent);
   const P = document.querySelectorAll('p.keys');
-  if (P[0]) P[0].innerHTML = `${kb('q')} ${kb('w')} ${kb('r')} habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. ${leftMove ? 'Clique no chão' : 'Botão direito no chão'} para mover o campeão; parado, ele ataca sozinho. ${kb('amove')} + clique: anda atacando o que aparecer.`;
+  if (P[0]) P[0].innerHTML = `${kb('q')} ${kb('w')} ${kb('r')} habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. ${leftMove ? 'Clique no chão' : 'Botão direito no chão'} para mover o campeão; parado, ele ataca sozinho. ${kb('amove')} + clique: anda atacando o que aparecer. Segure o botão direito para ir seguindo o mouse; ${kb('stop')} para.`;
   if (P[1]) P[1].innerHTML = `${kb('t1')}–${kb('t5')} torres · ${kb('upgrade')} melhorar (e consertar) · ${kb('sell')} ${kb('sell')} vender · ${kb('wave')} próxima rodada · ${kb('speed')} velocidade · ${kb('pause')} pausa · <kbd>Esc</kbd> cancela · botão direito move o campeão · arraste para mover o mapa, roda do mouse ou pinça para zoom · ${kb('center')} centraliza no campeão (segurando, a câmera fica nele) · ${kb('follow')} câmera segue o campeão · ${kb('mini')} minimapa · ${kb('shop')} loja · ${kb('talent')} talento`;
 }
 let leftMove = store.get('leftMove', true), keyWait = null;
@@ -3497,14 +3512,15 @@ document.addEventListener('keydown', ev => {
   if (a === 'shop') return openShop();
   if (a === 'buy') return buySuggested();
   if (a === 'talent') return openTalent();
-  if (a && /^t[1-5]$/.test(a)) chooseBuild(ORDER[+a[1] - 1]);
+  if (a && /^t[1-5]$/.test(a)) { if (selected && selected.lvl === 2 && (a === 't1' || a === 't2')) { SIM.upgrade(g, selected, a === 't1' ? 'a' : 'b'); refresh(true); } else chooseBuild(ORDER[+a[1] - 1]); } // torre esperando a especialização: 1 e 2 escolhem o ramo
   else if (k === 'escape') { buildType = null; selected = null; selSock = null; aiming = false; amode = false; refresh(); }
   else if (a === 'pause') { ev.preventDefault(); $('#b-pause').click(); }
   else if (a === 'speed') $('#b-speed').click();
   else if (a === 'wave') $('#b-wave').click();
   else if (a === 'q' || a === 'w' || a === 'r') useAbility(a, true);
+  else if (a === 'stop' && !g.hero.dead && g.state === 'play') { SIM.stop(g); amode = false; aiming = false; refresh(); }
   else if (a === 'amove' && !g.hero.dead && g.state === 'play') { amode = !amode; aiming = false; buildType = null; refresh(); } // atacar andando: o próximo clique no chão
-  else if (a === 'upgrade' && selected) { if (selected.lvl === 2) fx.push({ k: 'banner', txt: 'Escolha a especialização', sub: 'Neste nível a torre muda de ramo: clique num dos dois no painel da torre.', life: 2.4, max: 2.4 }); else SIM.upgrade(g, selected); refresh(); }
+  else if (a === 'upgrade' && selected) { if (selected.lvl === 2) fx.push({ k: 'banner', txt: 'Escolha a especialização', sub: `Neste nível a torre muda de ramo: aperte ${keyName(KEYS.t1)} ou ${keyName(KEYS.t2)}, ou clique num dos dois no painel da torre.`, life: 2.4, max: 2.4 }); else SIM.upgrade(g, selected); refresh(); }
   else if (a === 'sell' && selected) { // vender pede a tecla duas vezes: ninguém perde uma torre por esbarrar
     const now = performance.now();
     if (sellArm && sellArm.t === selected && now - sellArm.at < 1500) { sellArm = null; SIM.sell(g, selected); selected = null; }
@@ -3751,7 +3767,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v69'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v70'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -3899,7 +3915,7 @@ $('#b-pvp').onclick = () => { if (pvp.active) return; pvpRender(); $('#d-pvp').s
 /* ---------- duelo no mesmo mapa (sala por código): dois times iguais, o azul (quem criou a sala) e o vermelho (quem entrou).
    Os dois computadores rodam a MESMA partida, passo a passo, e trocam só os comandos; cada um vê a partida do ponto de vista do próprio time.
    A simulação é exata e sem sorteio, então comandos iguais no mesmo passo dão a mesma partida nos dois lados. ---------- */
-const TICK = 1 / 30, TPT = 2, DUEL_CMDS = ['place', 'upgrade', 'sell', 'buyItem', 'sellItem', 'pickTalent', 'cast', 'orderAt', 'attackMove', 'callWave'], SIM0 = {}; // 2 passos por turno = 67 ms
+const TICK = 1 / 30, TPT = 2, DUEL_CMDS = ['place', 'upgrade', 'sell', 'buyItem', 'sellItem', 'pickTalent', 'cast', 'orderAt', 'attackMove', 'stop', 'callWave'], SIM0 = {}; // 2 passos por turno = 67 ms
 let duel = { on: false, wait: false };
 const duelSend = m => { try { sala2.conn?.send({ duel: m }); } catch {} };
 const duelSendFast = m => { try { (sala2.conn?.fast || sala2.conn?.send)?.({ duel: m }); } catch {} }; // turnos: canal sem fila quando há ligação direta
@@ -3955,6 +3971,7 @@ function duelExec(c, V) { // roda um comando de um time, no ponto de vista dele;
     else if (k === 'place') { if (num(a) && typeof b === 'string' && Object.hasOwn(SIM.TOWERS, b)) SIM0.place(V, a, b); }
     else if (k === 'upgrade') { const t = tw(); if (t) SIM0.upgrade(V, t, b === 'a' || b === 'b' ? b : undefined); }
     else if (k === 'sell') { const t = tw(); if (t) SIM0.sell(V, t); }
+    else if (k === 'stop') SIM0.stop(V);
     else if (k === 'mode') { const t = tw(); if (t && typeof b === 'string' && Object.hasOwn(MODES, b)) t.mode = b; }
     else if (k === 'buyItem' || k === 'sellItem' || k === 'pickTalent') { if (typeof a === 'string' || num(a)) SIM0[k](V, a); }
     else if (k === 'cast') { if (SIM.SLOTS.includes(a)) { if (b == null) SIM0.cast(V, a); else if (num(b) && num(d)) SIM0.cast(V, a, b, d); } }
@@ -4295,7 +4312,7 @@ function frame(now) {
   suaveEntra(); // a câmera segue o campeão onde ele aparece desenhado
   if (held.size || ex || ey) { const v = wcv.width / cam.z * .7 * dt; cam.x += ((held.has('arrowright') - held.has('arrowleft')) || ex) * v; cam.y += ((held.has('arrowdown') - held.has('arrowup')) || ey) * v; clampCam(); }
   else if ((follow || centerHeld) && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
-  zoomTick(dt); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
+  zoomTick(dt); holdTick(); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
   requestAnimationFrame(frame);
 }
 if (document.fonts) document.fonts.ready.then(resize);
