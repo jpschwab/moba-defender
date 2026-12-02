@@ -69,6 +69,8 @@ body.duel #b-wave { display: none !important; } /* no duelo as rodadas têm hora
 .opts[open] > summary { border-color: var(--line-gold, #c8a45a); }
 .opts-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; gap: 6px; min-width: 180px; padding: 8px; background: rgba(9,17,25,.97); border: 1px solid #2c5068; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .opts-menu button { width: 100%; text-align: left; }
+.opts-menu .vol { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px; font: 500 13px Rubik, sans-serif; color: #cfe3f0; }
+.opts-menu .vol input { width: 110px; accent-color: #c8a45a; cursor: pointer; }
 .tut { position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 30; display: flex; gap: 12px; align-items: flex-start; max-width: 380px; padding: 12px 14px; background: rgba(10,20,30,.96); border: 1px solid var(--line-gold, #c8a45a); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55); color: #e8f0f6; font: 15px/1.4 Rubik, sans-serif; animation: tutIn .35s ease-out; }
 .tut img { width: 44px; height: 44px; flex: none; }
 .tut b { display: block; color: #f0d58c; font: 700 13px Cinzel, serif; letter-spacing: .04em; margin-bottom: 2px; }
@@ -379,8 +381,10 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
       <button id="b-pause" aria-pressed="false" title="Pausar (Espaço)">Pausar</button>
       <button id="b-speed" title="Velocidade (F)">Velocidade 1×</button>
       <details class="opts" id="opts"><summary>Opções</summary><div class="opts-menu">
-        <button id="b-sound" aria-pressed="true">Som ligado</button>
+        <button id="b-sound" aria-pressed="true">Efeitos ligados</button>
         <button id="b-music" aria-pressed="true">Música</button>
+        <label class="vol">Música <input type="range" id="vol-mus" min="0" max="100" step="5" aria-label="Volume da música"></label>
+        <label class="vol">Efeitos <input type="range" id="vol-sfx" min="0" max="100" step="5" aria-label="Volume dos efeitos"></label>
         <button id="b-cfg">Configurações</button>
         <button id="b-tut" title="Mostrar de novo as dicas das primeiras rodadas">Rever dicas</button>
         <button id="b-sons" title="Ouvir cada som do jogo">Ouvir os sons</button>
@@ -2050,11 +2054,12 @@ const motes = Array.from({ length: 90 }, (_, i) => ({ x: (i * 397) % W, y: (i * 
 
 /* ---------- som ---------- */
 const sound = {
-  on: store.get('sound', true), music: store.get('music', true), ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
+  on: store.get('sound', true), music: store.get('music', true), volSfx: store.get('volSfx', 1), volMus: store.get('volMus', 1), master: null, ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
   wake() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
-    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
+    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+    this.master = c.createGain(); this.master.gain.value = this.volSfx; comp.connect(this.master).connect(c.destination); // volume dos efeitos (vale também para o eco)
     this.out = c.createGain(); this.out.gain.value = .9; this.out.connect(comp);
     const len = c.sampleRate * 1.6, ir = c.createBuffer(2, len, c.sampleRate); // eco de salão sintético
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
@@ -2128,7 +2133,7 @@ const SFX = { // receitas sintetizadas (s = motor, p = variação de tom)
 for (const h of SIM.HERO_IDS) for (const k of SIM.SLOTS) SFX[k + '_' + h] = SFX[k === 'w' ? 'q' : k]; SFX.slash = SFX.eshot; // reserva sintetizada das chaves novas
 const music = { // trilha gravada, em laço
   el: null,
-  vol() { return sound.music && sound.on && !document.hidden ? .45 : 0; },
+  vol() { return sound.music && !document.hidden ? .45 * sound.volMus : 0; }, // a música não depende dos efeitos: dá para ouvir só a trilha
   start() { if (this.el) return; this.el = new Audio('som/trilha.mp3'); this.el.loop = true; this.set(); },
   set() { const e = this.el; if (!e) return; e.volume = this.vol(); if (e.volume) e.play().catch(() => {}); else e.pause(); },
 };
@@ -3424,12 +3429,18 @@ for (const k of ['q', 'w', 'r']) $('#b-' + k).onclick = () => { sound.wake(); us
 $('#b-wave').onclick = () => { sound.wake(); SIM.callWave(g); refresh(); };
 $('#b-pause').onclick = () => { paused = !paused; $('#b-pause').setAttribute('aria-pressed', String(paused)); $('#b-pause').textContent = paused ? 'Continuar' : 'Pausar'; };
 $('#b-speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#b-speed').textContent = `Velocidade ${speed}×`; };
-const soundLabel = () => { $('#b-sound').setAttribute('aria-pressed', String(sound.on)); $('#b-sound').textContent = sound.on ? 'Som ligado' : 'Som desligado'; $('#b-music').setAttribute('aria-pressed', String(sound.music)); $('#b-music').textContent = sound.music ? 'Música ligada' : 'Música desligada'; };
+const soundLabel = () => { $('#b-sound').setAttribute('aria-pressed', String(sound.on)); $('#b-sound').textContent = sound.on ? 'Efeitos ligados' : 'Efeitos desligados'; $('#b-music').setAttribute('aria-pressed', String(sound.music)); $('#b-music').textContent = sound.music ? 'Música ligada' : 'Música desligada'; };
 $('#b-sound').onclick = () => { sound.on = !sound.on; sound.wake(); store.set('sound', sound.on); soundLabel(); music.set(); };
 const SOM_NOME = { sentinel: 'Sentinela', lance: 'Lança Celeste', cannon: 'Canhão de Cerco', boom: 'Explosão', glacial: 'Obelisco Glacial', storm: 'Pilar Tempestuoso', freeze: 'Congelar', hit: 'Impacto', kill: 'Inimigo morto', coin: 'Moeda', buy: 'Compra na loja', build: 'Construir', upgrade: 'Melhorar torre', wave: 'Início da rodada', leak: 'Inimigo passou', eshot: 'Tiro inimigo', slash: 'Golpe de espada', down: 'Herói caiu', lvl: 'Subiu de nível', heal: 'Cura', camp: 'Acampamento', }; for (const h of SIM.HERO_IDS) for (const k of SIM.SLOTS) SOM_NOME[k + '_' + h] = SIM.HEROES[h].name + ': ' + k.toUpperCase();
 $('#b-sons').onclick = () => { sound.wake(); const L = $('#d-sons-list'); if (!L.children.length) for (const k in SOM_NOME) { const b = document.createElement('button'); b.textContent = SOM_NOME[k]; b.onclick = () => sound.play(k, true); L.append(b); } $('#d-sons-st').textContent = Object.keys(sound.buf).length + ' sons gravados carregados; trilha ' + (music.el && !music.el.error && music.el.readyState > 1 ? 'carregada' : 'ainda não carregou'); $('#d-sons').showModal(); };
 $('#b-music').onclick = () => { sound.music = !sound.music; sound.wake(); store.set('music', sound.music); soundLabel(); music.set(); };
 soundLabel();
+{ // volumes: música e efeitos separados, guardados neste navegador
+  const vm = $('#vol-mus'), vs = $('#vol-sfx'); vm.value = Math.round(sound.volMus * 100); vs.value = Math.round(sound.volSfx * 100);
+  vm.oninput = () => { sound.volMus = vm.value / 100; store.set('volMus', sound.volMus); sound.wake(); music.set(); };
+  vs.oninput = () => { sound.volSfx = vs.value / 100; store.set('volSfx', sound.volSfx); sound.wake(); if (sound.master) sound.master.gain.value = sound.volSfx; };
+  vs.onchange = () => sound.play('coin', true); // ao soltar, uma amostra no volume escolhido
+}
 
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
 const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
