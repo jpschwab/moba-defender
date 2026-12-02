@@ -108,6 +108,16 @@ console.log('defesa em pontos ok');
   s.stunT = 0.3; s.hp = s.maxHp = 1e6; const h = M.b.hero; h.x = s.x - 120; h.y = s.y; h.qcd = 0; // Brann (azul) salta no soldado: Investida atordoa 1,2 s
   assert(SIM.cast(M.b, 'q', s.x, s.y) && s.stunT > 0.9, 'soldado do duelo já atordoado tem o atordoamento renovado (regra antiga): ' + s.stunT.toFixed(2));
 }
+{ // 3v3 no mapa grande: seis campeões, comandos e semente iguais dão a mesma partida, prêmio do deus para o time todo, torre só de quem construiu
+  SIM.setMap('grande'); const L = SIM.HERO_IDS.slice(0, 6).map((hero, i) => ({ hero, bot: i !== 1 })), foto = M => M.views.map(V => [V.hero.x, V.hero.y, V.hero.hp, V.gold, V.hero.lvl].join()).join('|') + M.seed;
+  const A = SIM.newTeam(L, 77), B = SIM.newTeam(L, 77); run(A, 150); run(B, 150); assert(foto(A) === foto(B), '3v3 igual nos dois aparelhos'); assert(A.views.filter(V => V.bot).some(V => V.hero.lvl > 2 && V.hero.items.length), 'bots sobem de nível e compram');
+  const C = SIM.newTeam(L, 77); run(C, 5); assert(C.b.mates.length === 3 && C.r.foes.length === 3 && C.b.towers === C.views[1].towers && C.b.core === C.views[2].core, 'time divide torres e Núcleo');
+  const me = C.views[1], amigo = C.views[0]; me.gold = 9000; const S = SIM.SOCKETS.find(S => SIM.canPlace(me, S.id, 'sentinel')), t = SIM.place(me, S.id, 'sentinel'); assert(t && amigo.towers.includes(t) && C.r.etowers.includes(t), 'torre vale para o time e é inimiga do outro'); assert(SIM.sell(amigo, t) === 0 && SIM.sell(me, t) > 0, 'só quem construiu vende');
+  C.godAt = 0; run(C, 1); const D = C.neutrals.find(m => SIM.ENEMIES[m.type].god); assert(D, 'deus no covil grande'); D.hp = 3; Object.assign(me.hero, { x: D.x - 50, y: D.y, hp: 1e6 }); SIM.orderAt(me, D.x, D.y, D.id); run(C, 3);
+  const P = SIM.ENEMIES[D.type].neutral.perk; assert(C.views.slice(0, 3).every(V => V.hero.perks.includes(P)) && !C.views.slice(3).some(V => V.hero.perks.includes(P)), 'prêmio do deus vai para o time inteiro, e só para ele');
+  const W2 = SIM.newTeam(L, 3); W2.r.core.hp = 1; W2.r.gates[0].hp = 0; Object.assign(W2.views[1].hero, { x: W2.r.core.x - 60, y: W2.r.core.y + 60, hp: 1e6, focus: W2.r.core.id }); run(W2, 4); assert(W2.state === 'over' && W2.winner === 'b' && W2.views.slice(0, 3).every(V => V.state === 'won') && W2.views[5].state === 'lost', 'Núcleo caiu: o time inteiro vence');
+  SIM.setMap('normal'); assert(SIM.W === 2240 && SIM.SOCKETS.length === 135, 'mapa normal intacto'); console.log('3v3 ok');
+}
 { // matemática exata: dentro das regras só + − × ÷ e Math.sqrt (iguais em qualquer navegador); Math.hypot/sin/cos/atan2/** e sorteio ficam de fora
   const regras = html.match(/<script id="sim">([\s\S]*?)<\/script>/)[1].split('\n'), proibido = /Math\.(hypot|sin|cos|tan|asin|acos|atan2?|exp|expm1|log\w*|pow|cbrt|sinh|cosh|tanh|random)\b|\*\*|Date\b|performance\./;
   const ruins = regras.map((l, i) => [i + 1, l]).filter(([, l]) => proibido.test(l.replace(/\/\/.*$/, '')) && !/só nos modos sozinhos/.test(l)); // a marca libera contas que nunca rodam no duelo

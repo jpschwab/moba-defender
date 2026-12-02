@@ -41,12 +41,19 @@ const { TOWERS, SOCKETS, LANES } = SIM;
   assert(SIM.upgrade(g, t) && t.lvl === 4 && !SIM.upgrade(g, t), 'nível 5 é o máximo');
   const hill = SOCKETS.find(S => S.bonus === 'hill'), h = SIM.place(g, hill.id, 'sentinel'); assert(Math.abs(SIM.stats(h).range - 195) < 1e-9, 'colina +30%');
   { const alt = SOCKETS.find(S => S.bonus === 'altar'), A = SIM.place(g, alt.id, 'sentinel'), B = SIM.TOWERS.sentinel.levels[0]; if (A) assert(Math.abs(SIM.stats(A).dmg - B.dmg * 1.3) < 1e-9 && Math.abs(SIM.stats(A).rate - B.rate * 0.8) < 1e-9, 'altar +30% de dano e tiro mais rápido'); }
-  assert(g.neutrals.length === 4 && new Set(g.neutrals.map(m => m.type)).size === 4, 'quatro criaturas diferentes');
+  assert(g.neutrals.length === SIM.SLOTS_J && new Set(g.neutrals.map(m => m.x + ',' + m.y)).size === SIM.SLOTS_J && g.neutrals.every(m => SIM.JUNGLE.includes(m.type)), 'cinco bichos sorteados, cada um num ponto');
+  { const jeito = n => SIM.newGame('kaela', 'classico', n).neutrals.map(m => m.type + m.x + m.sorte).join(); assert(jeito(5) === jeito(5), 'mesma semente, mesma selva'); assert(new Set([1, 2, 3, 4, 5, 6].map(jeito)).size === 6, 'sementes diferentes, selvas diferentes'); }
+  { const n = {}, so = [0, 0, 0]; for (let k = 1; k < 200; k++) for (const m of SIM.newGame('kaela', 'classico', k).neutrals) { n[m.type] = (n[m.type] || 0) + 1; so[m.sorte]++; } assert(Object.keys(n).length === 7 && so[0] > 600 && so[1] > 150 && so[2] > 40, 'todos os bichos e todas as sortes aparecem: ' + JSON.stringify([n, so])); }
+  // deus do covil: nasce no centro aos 3 min e dá o prêmio da história dele
+  { const gd = SIM.newGame('brann', 'classico', 9); gd.state = 'play'; gd.countdown = 1e9; gd.t = SIM.LAIRT.first - 1; for (let i = 0; i < 60; i++) SIM.step(gd, 1 / 30); const D = gd.neutrals.find(m => SIM.ENEMIES[m.type].god); assert(D && D.x === SIM.LAIR.x, 'deus no covil');
+    Object.assign(gd.hero, { x: D.x - 60, y: D.y }); D.hp = 5; SIM.orderAt(gd, D.x, D.y, D.id); const o0 = gd.gold; for (let i = 0; i < 90; i++) { gd.hero.hp = 1e9; SIM.step(gd, 1 / 30); }
+    assert(gd.hero.perks.includes(SIM.ENEMIES[D.type].neutral.perk) && gd.gold >= o0 + 200 && gd.godAt > gd.t + 200, 'prêmio do deus e volta marcada'); assert(gd.events.some(e => e.k === 'goddown'), 'aviso da queda'); }
+  for (const k of SIM.GOD_IDS) { const E = SIM.ENEMIES[k]; assert(E.god.lore && E.god.myth && E.neutral.txt && Object.keys(E.neutral.perk).length, 'deus completo: ' + k); }
   // caça ao cervo: Bênção Rúnica
-  const g2 = SIM.newGame('kaela'); g2.state = 'play'; g2.countdown = 1e9; const stag = g2.neutrals.find(m => m.type === 'stag');
+  const g2 = SIM.newGame('kaela'); g2.state = 'play'; g2.countdown = 1e9; const stag = g2.neutrals[0]; Object.assign(stag, { type: 'stag', sorte: 0, hp: SIM.ENEMIES.stag.hp, maxHp: SIM.ENEMIES.stag.hp });
   g2.hero.lvl = 10; g2.hero.hp = SIM.heroStats(g2.hero).hp; g2.hero.x = stag.x + 100; g2.hero.y = stag.y; SIM.moveHero(g2, stag.x, stag.y);
   for (let i = 0; i < 60 * 90 && g2.runeT === 0; i++) SIM.step(g2, 1 / 60);
-  assert(g2.runeT > 0 && !g2.neutrals.some(m => m.type === 'stag'), 'cervo abatido dá a bênção');
+  assert(g2.runeT > 0 && !g2.neutrals.includes(stag), 'cervo abatido dá a bênção');
   assert(g2.hero.perks.length === 1 && Math.abs(SIM.heroStats(g2.hero).q.dmg - Math.round((55 + 24 * 9) * 1.1)) <= 1, 'cervo dá +10% nas habilidades');
   // fogo da bombarda queima
   const g3 = SIM.newGame(); g3.state = 'play'; const e = { id: 77, type: 'soldier', lane: 2, hp: 500, maxHp: 500, d: 600, x: 0, y: 0, ang: 0, speed: 0, slow: 0, slowT: 0, stunT: 0, wave: 1, burn: 30, burnT: 3, burnSrc: t };

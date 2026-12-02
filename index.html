@@ -52,6 +52,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .nickrow { display: flex; gap: 8px; align-items: center; }
 .salarow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
 .salarow input { width: 8.5em; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--gold); background: #0b1218; color: inherit; font: inherit; text-transform: uppercase; letter-spacing: .12em; }
+.t3 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 8px 0; } .t3 h4 { margin: 0 0 4px; font-family: var(--hud); letter-spacing: .06em; } .t3 .az h4 { color: #8fd0ff; } .t3 .vm h4 { color: #ff9a88; }
+.t3 li { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px; margin-bottom: 5px; border: 1px solid #2a3440; border-radius: 8px; font-size: 14px; } .t3 ul { margin: 0; padding: 0; } .t3 li.eu { border-color: var(--gold-2); } .t3 li small { color: var(--muted); }
+.t3box { border: 1px solid var(--line-gold); border-radius: 8px; padding: 10px 12px; margin: 10px 0; text-align: left; } .t3box h4 { margin: 0 0 6px; color: var(--gold-2); } .t3box select, .t3box input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--gold); background: #0b1218; color: inherit; font: inherit; }
+.t3res { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; } .t3res td, .t3res th { padding: 4px 8px; text-align: left; border-bottom: 1px solid #2a3440; }
+@media (max-width: 560px) { .t3 { grid-template-columns: 1fr; } }
 body.duel #b-wave { display: none !important; } /* no duelo as rodadas têm hora marcada para os dois */
 .net { font: 600 12px Rubik, sans-serif; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.45); white-space: nowrap; }
 .net.ok { color: #8ee88a; } .net.mid { color: #f0d070; } .net.bad { color: #ff8a70; }
@@ -197,6 +202,9 @@ kbd { font: inherit; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--
 .talent { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; }
 .talent b { font-family: var(--display); font-size: 16px; color: var(--gold-2); }
 .talent span { font-size: 13px; line-height: 1.4; }
+.talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 30%; display: block; }
+.talrow { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 3px; } .talrow img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-gold); }
+#covil { margin-top: 8px; border-top: 1px solid rgba(255,233,160,.2); padding-top: 6px; } #covil p { margin: 3px 0; }
 .talent .god { font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
 .talent .favor { font-style: normal; font-size: 12.5px; color: #ffe9a0; border-top: 1px solid rgba(255,233,160,.25); padding-top: 6px; }
 .modal .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
@@ -361,7 +369,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <header class="hud">
     <img class="emb" src="arte/emblema.png" alt=""><h1 class="brand">MOBA Defender<small>Arena das Três Rotas</small></h1>
     <div class="stats">
-      <div class="stat"><small>Núcleo <span id="s-lives">20</span>/20</small><div class="corebar"><i id="s-core" style="width:100%"></i></div></div>
+      <div class="stat"><small>Núcleo <span id="s-lives">20/20</span></small><div class="corebar"><i id="s-core" style="width:100%"></i></div></div>
       <div class="stat gold"><small>Ouro</small><b id="s-gold">0</b></div>
       <div class="stat"><small>Rodada</small><b id="s-wave">0</b></div>
     </div>
@@ -456,25 +464,38 @@ const SIM = (() => {
   const cosS = x => { const x2 = x * x; return 1 - x2 / 2 * (1 - x2 / 12 * (1 - x2 / 30 * (1 - x2 / 56 * (1 - x2 / 90 * (1 - x2 / 132))))); };
   const sin = t => { t -= 2 * PI * Math.round(t / (2 * PI)); const q = Math.round(t / (PI / 2)), r = t - q * (PI / 2); return [sinS(r), cosS(r), -sinS(r), -cosS(r)][(q % 4 + 4) % 4]; };
   const cos = t => sin(t + PI / 2);
-  const W = 2240, H = 1400;
-  const BASE = { x: 190, y: 1215 }, SPAWN = { x: 2050, y: 185 };
-  const LANE_NAMES = ['Superior', 'Meio', 'Inferior'];
+  const LANE_NAMES = ['Superior', 'Meio', 'Inferior'], LANE_ROUTES = [[0, 1], [2, 3], [4, 5]];
+  // o mapa em uso: setMap troca entre o normal e o grande (3v3)
+  let MAPA = '', W, H, BASE, SPAWN, MOUTH, LANES, LEN0, RIVER, CAMPS, LAIR, SOCKETS, HERO_HOME, RED_HOME, SLOTS_J;
   // cada rota tem dois caminhos (trechos iniciais e finais em comum); os inimigos se revezam entre eles
-  const T0 = [[2010, 150], [1750, 118], [1400, 128]], T1 = [[140, 1000], [180, 1150]];
-  const M0 = [[1985, 240], [1800, 380], [1580, 470]], M1 = [[620, 900], [430, 1020], [275, 1140]];
-  const B0 = [[2090, 240], [2120, 480]], B1 = [[1350, 1270], [1000, 1285], [650, 1275], [380, 1262], [255, 1228]];
-  const RAW = [
-    [...T0, [1050, 112], [700, 126], [400, 120], [215, 215], [140, 460], [150, 760], ...T1], // superior, pela borda
-    [...T0, [1180, 250], [950, 330], [700, 300], [470, 330], [260, 410], [140, 460], [150, 760], ...T1], // superior, pelas ruínas (junta com a da borda antes do rio)
-    [...M0, [1380, 520], [1180, 600], [1000, 700], [820, 800], ...M1],                       // meio, ponte norte
-    [...M0, [1480, 640], [1300, 770], [1100, 850], [880, 880], ...M1],                       // meio, ponte sul
-    [...B0, [2110, 780], [2120, 1050], [2020, 1250], [1700, 1285], ...B1],                   // inferior, pela borda
-    [...B0, [1960, 700], [1880, 950], [1690, 1130], ...B1],                                  // inferior, atalho da mata
-  ];
-  const LANE_ROUTES = [[0, 1], [2, 3], [4, 5]];
-  const RIVER_RAW = [[-40, 520], [250, 600], [560, 620], [850, 640], [1150, 700], [1450, 820], [1750, 900], [2050, 980], [2290, 1060]];
-  // acampamentos neutros na mata: o campeão do jogador pode caçar por ouro ou pela Bênção Rúnica
-  const CAMPS = [{ id: 0, type: 'boar', x: 600, y: 470 }, { id: 1, type: 'wolf', x: 1690, y: 690 }, { id: 2, type: 'stag', x: 960, y: 1090 }, { id: 3, type: 'toad', x: 340, y: 830 }];
+  const MAP_DEF = {
+    normal() {
+      const T0 = [[2010, 150], [1750, 118], [1400, 128]], T1 = [[140, 1000], [180, 1150]];
+      const M0 = [[1985, 240], [1800, 380], [1580, 470]], M1 = [[620, 900], [430, 1020], [275, 1140]];
+      const B0 = [[2090, 240], [2120, 480]], B1 = [[1350, 1270], [1000, 1285], [650, 1275], [380, 1262], [255, 1228]];
+      return { W: 2240, H: 1400, BASE: { x: 190, y: 1215 }, SPAWN: { x: 2050, y: 185 }, raw: [
+        [...T0, [1050, 112], [700, 126], [400, 120], [215, 215], [140, 460], [150, 760], ...T1], // superior, pela borda
+        [...T0, [1180, 250], [950, 330], [700, 300], [470, 330], [260, 410], [140, 460], [150, 760], ...T1], // superior, pelas ruínas (junta com a da borda antes do rio)
+        [...M0, [1380, 520], [1180, 600], [1000, 700], [820, 800], ...M1],                       // meio, ponte norte
+        [...M0, [1480, 640], [1300, 770], [1100, 850], [880, 880], ...M1],                       // meio, ponte sul
+        [...B0, [2110, 780], [2120, 1050], [2020, 1250], [1700, 1285], ...B1],                   // inferior, pela borda
+        [...B0, [1960, 700], [1880, 950], [1690, 1130], ...B1]],                                 // inferior, atalho da mata
+        river: [[-40, 520], [250, 600], [560, 620], [850, 640], [1150, 700], [1450, 820], [1750, 900], [2050, 980], [2290, 1060]],
+        free: [[600, 470], [1690, 690], [960, 1090], [340, 830]], // onde as plataformas não nascem (os acampamentos de sempre)
+        camps: [[600, 470], [1690, 690], [960, 1090], [340, 830], [860, 515], [700, 1080], [1545, 955], [1460, 310], [1820, 560]], slots: 5, lair: [1290, 1015], bonus: 10 };
+    },
+    grande() { // 3v3: simétrico por giro de 180°, com o covil bem no meio
+      const W = 3200, H = 2000, giro = P => P.map(([x, y]) => [W - x, H - y]).reverse();
+      const T0 = [[2920, 190], [2550, 150], [2050, 160]], T1 = [[185, 800], [190, 1080], [180, 1350], [190, 1550], [222, 1690]];
+      const M0 = [[2870, 310], [2600, 500], [2280, 660]], M1 = [[920, 1340], [600, 1500], [330, 1690]];
+      const top = [[...T0, [1550, 140], [1000, 150], [520, 160], [250, 290], [180, 520], ...T1], [...T0, [1760, 330], [1400, 470], [1000, 430], [640, 420], [360, 440], [210, 580], ...T1]];
+      const mid = [...M0, [2000, 700], [1700, 690], [1400, 760], [1190, 960], [1060, 1150], ...M1];
+      const pts = [[560, 1110], [820, 1060], [1120, 1560], [420, 1350], [880, 1610], [1100, 650], [360, 930], [1310, 1120], [820, 610], [1340, 1480]];
+      return { W, H, BASE: { x: 230, y: 1770 }, SPAWN: { x: 2970, y: 230 }, raw: [...top, mid, giro(mid), giro(top[0]), giro(top[1])],
+        river: [[-40, 640], [400, 760], [800, 800], [1200, 880], [1600, 1000], [2000, 1120], [2400, 1200], [2800, 1240], [3240, 1360]],
+        camps: [...pts, ...giro(pts)], free: [...pts, ...giro(pts)], slots: 12, lair: [1600, 1000], bonus: 16 };
+    },
+  };
 
   function smooth(pts, step = 5) { // Catmull-Rom: cantos arredondados
     const P = [pts[0], ...pts, pts[pts.length - 1]], out = [];
@@ -494,9 +515,6 @@ const SIM = (() => {
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return { pts, cum, len: cum[cum.length - 1] };
   }
-  const MOUTH = [2068, 128]; // boca do portal, no fundo do canto superior direito
-  const LEN0 = RAW.map(r => mkPath(r).len); // comprimento antigo de cada rota: mantém as plataformas onde estavam
-  const LANES = RAW.map(r => mkPath([MOUTH, ...r])), RIVER = mkPath(RIVER_RAW);
   function posAt(L, d) {
     const { pts, cum, len } = L; d = Math.max(0, Math.min(len, d));
     let lo = 0, hi = cum.length - 1;
@@ -507,30 +525,45 @@ const SIM = (() => {
   const distTo = (x, y, L) => { let m = Infinity; for (const p of L.pts) { const dx = p[0] - x, dy = p[1] - y, d = dx * dx + dy * dy; if (d < m) m = d; } return Math.sqrt(m); };
   const laneDist = (x, y) => Math.min(...LANES.map(L => distTo(x, y, L)));
 
-  // plataformas de construção: geradas ao longo das rotas, longe da estrada, do rio e umas das outras
-  const SOCKETS = [];
-  for (const [li, L] of LANES.entries()) for (let d = 150 + L.len - LEN0[li]; d < L.len - 90; d += 90) {
-    const [x, y, a] = posAt(L, d);
-    for (const s of [1, -1]) {
-      const sx = x - sin(a) * s * 74, sy = y + cos(a) * s * 74;
-      if (sx < 40 || sy < 40 || sx > W - 40 || sy > H - 40) continue;
-      if (laneDist(sx, sy) < 62 || distTo(sx, sy, RIVER) < 108) continue;
-      if (hyp(sx - BASE.x, sy - BASE.y) < 125 || hyp(sx - SPAWN.x, sy - SPAWN.y) < 140) continue;
-      if (CAMPS.some(c => hyp(c.x - sx, c.y - sy) < 110)) continue;
-      if (SOCKETS.some(o => hyp(o.x - sx, o.y - sy) < 84)) continue;
-      SOCKETS.push({ id: SOCKETS.length, x: Math.round(sx), y: Math.round(sy) });
+  const FEITOS = {};
+  function mkMap(id) {
+    const D = MAP_DEF[id](), M = { W: D.W, H: D.H, BASE: D.BASE, SPAWN: D.SPAWN, MOUTH: [D.SPAWN.x + 18, D.SPAWN.y - 57] }; // MOUTH: boca do portal
+    M.LEN0 = D.raw.map(r => mkPath(r).len); // comprimento sem o trecho da boca: define onde ficam as plataformas
+    M.LANES = D.raw.map(r => mkPath([M.MOUTH, ...r])); M.RIVER = mkPath(D.river);
+    M.CAMPS = D.camps.map(([x, y]) => ({ x, y })); M.LAIR = { x: D.lair[0], y: D.lair[1] }; M.SLOTS_J = D.slots;
+    M.HERO_HOME = { x: D.BASE.x + 120, y: D.BASE.y - 80 }; M.RED_HOME = { x: D.SPAWN.x - 140, y: D.SPAWN.y + 100 };
+    // plataformas de construção: geradas ao longo das rotas, longe da estrada, do rio, do covil e umas das outras
+    const S = M.SOCKETS = [], perto = (x, y) => Math.min(...M.LANES.map(L => distTo(x, y, L)));
+    for (const [li, L] of M.LANES.entries()) for (let d = 150 + L.len - M.LEN0[li]; d < L.len - 90; d += 90) {
+      const [x, y, a] = posAt(L, d);
+      for (const k of [1, -1]) {
+        const sx = x - sin(a) * k * 74, sy = y + cos(a) * k * 74;
+        if (sx < 40 || sy < 40 || sx > M.W - 40 || sy > M.H - 40) continue;
+        if (perto(sx, sy) < 62 || distTo(sx, sy, M.RIVER) < 108) continue;
+        if (hyp(sx - M.BASE.x, sy - M.BASE.y) < 125 || hyp(sx - M.SPAWN.x, sy - M.SPAWN.y) < 140) continue;
+        if (D.free.some(c => hyp(c[0] - sx, c[1] - sy) < 110) || hyp(M.LAIR.x - sx, M.LAIR.y - sy) < 140) continue;
+        if (S.some(o => hyp(o.x - sx, o.y - sy) < 84)) continue;
+        S.push({ id: S.length, x: Math.round(sx), y: Math.round(sy) });
+      }
     }
-  }
-  // plataformas especiais nos melhores pontos: colina (+20% de alcance) e altar (+25% de dano)
-  {
-    const cover = S => { let v = 0; for (const [li, L] of LANES.entries()) for (let d = L.len - LEN0[li]; d < L.len; d += 20) { const [x, y] = posAt(L, d); if (hyp(x - S.x, y - S.y) < 190) v++; } return v; };
+    // plataformas especiais nos melhores pontos: colina (+20% de alcance) e altar (+25% de dano)
+    const cover = o => { let v = 0; for (const [li, L] of M.LANES.entries()) for (let d = L.len - M.LEN0[li]; d < L.len; d += 20) { const [x, y] = posAt(L, d); if (hyp(x - o.x, y - o.y) < 190) v++; } return v; };
     const picked = [];
-    for (const [S] of SOCKETS.map(S => [S, cover(S)]).sort((a, b) => b[1] - a[1])) {
-      if (picked.length >= 10) break;
-      if (!picked.some(o => hyp(o.x - S.x, o.y - S.y) < 380)) picked.push(S);
+    for (const [o] of S.map(o => [o, cover(o)]).sort((a, b) => b[1] - a[1])) {
+      if (picked.length >= D.bonus) break;
+      if (!picked.some(q => hyp(q.x - o.x, q.y - o.y) < 380)) picked.push(o);
     }
-    picked.forEach((S, i) => { S.bonus = i % 2 ? 'altar' : 'hill'; });
+    picked.forEach((o, i) => { o.bonus = i % 2 ? 'altar' : 'hill'; });
+    return M;
   }
+  let API = null; // o que a simulação mostra para fora; setMap atualiza os números do mapa
+  function setMap(id) {
+    if (!MAP_DEF[id]) id = 'normal'; if (id === MAPA) return;
+    const M = FEITOS[id] ||= mkMap(id); MAPA = id;
+    ({ W, H, BASE, SPAWN, MOUTH, LANES, LEN0, RIVER, CAMPS, LAIR, SOCKETS, HERO_HOME, RED_HOME, SLOTS_J } = M);
+    if (API) Object.assign(API, M, { MAPA });
+  }
+  setMap('normal');
   // plataformas especiais: a colina vê longe e alcança quem voa; o altar rúnico bate mais forte e mais rápido
   const SOCK_BONUS = { hill: { range: 1.3, air: true }, altar: { dmg: 1.3, rate: 0.8 } };
 
@@ -554,7 +587,31 @@ const SIM = (() => {
     toad:    { name: 'Sapo-Rei do Brejo', hp: 420, speed: 0, bounty: 15, r: 16, resist: 0.1, neutral: { dmg: 20, rate: 1.4, range: 75, gold: 30, perk: { rate: 0.08 }, txt: '+8% de velocidade de ataque' } },
     guardian: { name: 'Guardião Antigo', hp: 2600, speed: 0, bounty: 40, r: 26, armor: 0.25, resist: 0.25, neutral: { dmg: 55, rate: 1.3, range: 95, gold: 150, back: 6, siege: 2, perk: { dmg: 8, hp: 80 }, txt: 'Guardião derrubado: seus soldados ficam 25% mais fortes por 2 rodadas' } },
     stag:    { name: 'Cervo Rúnico', hp: 520, speed: 0, bounty: 20, r: 16, resist: 0.2, neutral: { dmg: 26, rate: 1.3, range: 75, buff: 75, perk: { ab: 0.1 }, txt: '+10% de efeito das habilidades' } },
+    boitata: { name: 'Boitatá', hp: 460, speed: 0, bounty: 18, r: 17, resist: 0.2, neutral: { dmg: 24, rate: 1.2, range: 110, gold: 35, perk: { onhit: 6 }, txt: '+6 de dano mágico por ataque' } },
+    kitsune: { name: 'Kitsune', hp: 380, speed: 0, bounty: 18, r: 15, resist: 0.1, neutral: { dmg: 21, rate: 0.9, range: 100, gold: 30, perk: { cd: 0.05 }, txt: '+5 de aceleração' } },
+    minotauro: { name: 'Minotauro', hp: 620, speed: 0, bounty: 22, r: 20, armor: 0.15, neutral: { dmg: 34, rate: 1.5, range: 80, gold: 40, perk: { armor: 0.04 }, txt: '+4 de defesa' } },
+    // deuses do covil: aparece um por vez, sorteado. O golpe e o prêmio de cada um saem da história dele (lore).
+    cronos: { name: 'Cronos', hp: 1, speed: 0, bounty: 90, r: 34, armor: 0.2, resist: 0.25, god: { myth: 'grega', col: '190,150,255', title: 'Titã do Tempo', every: 8, pow: 'tempo', powTxt: 'Para o tempo: quem está perto fica lento e as recargas aumentam.',
+      lore: 'Senhor do tempo, devorou os próprios filhos para não perder o trono.' }, neutral: { dmg: 62, rate: 1.4, range: 130, gold: 200, perk: { cd: 0.12, healKill: 0.05 }, txt: 'Tempo de Cronos: +14 de aceleração, e cada abate devolve 5% da vida' } },
+    atlas: { name: 'Atlas', hp: 1, speed: 0, bounty: 90, r: 36, armor: 0.35, resist: 0.15, god: { myth: 'grega', col: '120,190,255', title: 'Titã que Carrega o Céu', every: 6, pow: 'ceu', powTxt: 'Derruba um pedaço do céu onde você está. Saia do círculo.',
+      lore: 'Condenado por Zeus a sustentar o céu nos ombros para sempre.' }, neutral: { dmg: 66, rate: 1.7, range: 120, gold: 200, perk: { hpP: 0.15, armor: 0.1 }, txt: 'Ombros de Atlas: +15% de vida e +11 de defesa' } },
+    anubis: { name: 'Anúbis', hp: 1, speed: 0, bounty: 90, r: 32, armor: 0.2, resist: 0.3, god: { myth: 'egípcia', col: '230,190,90', title: 'Guardião dos Mortos', every: 9, pow: 'balanca', powTxt: 'Pesa o coração: bate mais forte em quem está ferido.',
+      lore: 'Pesa o coração dos mortos na balança: quem falha é devorado.' }, neutral: { dmg: 52, rate: 1.2, range: 125, gold: 200, perk: { execute: 0.3, ls: 0.06 }, txt: 'Balança de Anúbis: +30% de dano em quem está abaixo de 30% da vida e cura 6% do dano' } },
+    sekhmet: { name: 'Sekhmet', hp: 1, speed: 0, bounty: 90, r: 32, armor: 0.2, resist: 0.2, god: { myth: 'egípcia', col: '255,90,60', title: 'A Leoa da Guerra', every: 99, pow: 'sede', powTxt: 'Abaixo da metade da vida, ataca mais rápido e se cura com o sangue.',
+      lore: 'Quase acabou com a humanidade, e só parou quando a embebedaram.' }, neutral: { dmg: 56, rate: 1.1, range: 115, gold: 200, perk: { dmgP: 0.15, lowLs: 0.2 }, txt: 'Sede de Sekhmet: +15% de dano e, abaixo de 40% da vida, cura 20% do dano' } },
+    thor: { name: 'Thor', hp: 1, speed: 0, bounty: 90, r: 33, armor: 0.25, resist: 0.15, god: { myth: 'nórdica', col: '130,200,255', title: 'Senhor do Trovão', every: 6, pow: 'raio', powTxt: 'Chama raios em todos que estão no covil.',
+      lore: 'Ergue o martelo Mjölnir e o trovão responde.' }, neutral: { dmg: 60, rate: 1.4, range: 125, gold: 200, perk: { onhit: 25, rate: 0.1 }, txt: 'Martelo de Thor: +25 de dano mágico por ataque e +10% de velocidade de ataque' } },
+    odin: { name: 'Odin', hp: 1, speed: 0, bounty: 90, r: 33, armor: 0.15, resist: 0.35, god: { myth: 'nórdica', col: '160,220,200', title: 'O Pai de Todos', every: 6, pow: 'lanca', powTxt: 'A lança Gungnir nunca erra: acerta o mais ferido, mesmo de longe.',
+      lore: 'Deu um olho em troca de sabedoria.' }, neutral: { dmg: 54, rate: 1.3, range: 150, gold: 200, perk: { ab: 0.25, cd: 0.08, hpP: -0.05 }, txt: 'Sabedoria de Odin: +25% de efeito das habilidades e +9 de aceleração, ao preço de 5% da vida' } },
   };
+  const GOD_IDS = Object.keys(ENEMIES).filter(k => ENEMIES[k].god);
+  const JUNGLE = ['boar', 'boar', 'boar', 'wolf', 'wolf', 'wolf', 'toad', 'toad', 'toad', 'stag', 'stag', 'boitata', 'boitata', 'kitsune', 'kitsune', 'minotauro', 'minotauro']; // sorteio dos bichos: repetido sai mais
+  // sorte de cada bicho que nasce: comum (70%), abençoado (22%: bônus em dobro) ou dourado (8%: muito ouro); os raros são mais fortes
+  const SORTE = [{ name: '', hp: 1, dmg: 1, x: 1 }, { name: 'Abençoado', hp: 1.35, dmg: 1.25, x: 2 }, { name: 'Dourado', hp: 1.2, dmg: 1.1, x: 1, gold: 150 }];
+  // LAIRT: 1º deus aos 3 min; o próximo, 4 min depois da queda. hp/dmg: força até os 10 min (depois +5% por minuto). solo: nos modos sem outro time o campeão tem menos vida
+  const LAIRT = { first: 180, back: 240, warn: 20, hp: 7500, dmg: 1.5, solo: 0.72, grow: 0.05, leash: 340, max: 2 };
+  const rand = g => { let x = g.seed = (g.seed + 0x6D2B79F5) | 0; x = Math.imul(x ^ x >>> 15, 1 | x); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; // sorteio com semente: igual em todos os aparelhos
+  const viewsOf = g => g.M ? g.M.views : [g], matesOf = g => g.mates || [g];
   const CHAMPS = ['vorna', 'drask', 'morbida'];
 
   const TOWERS = {
@@ -877,7 +934,6 @@ const SIM = (() => {
     return S;
   }
   const xpTo = l => 50 + l * 60;
-  const HERO_HOME = { x: BASE.x + 120, y: BASE.y - 80 };
 
   const BAL = { hpLin: 0.11, hpQuad: 0.0045, bounty: 1.5, champDmg: 0.5, gold0: 300, speed: 1.15 }; // calibragem (ajustada com robôs)
   const hpScale = n => 1 + BAL.hpLin * (n - 1) + BAL.hpQuad * (n - 1) * (n - 1);
@@ -974,11 +1030,11 @@ const SIM = (() => {
   function hitETower(g, t, dmg) { // torre do bot levando dano (do seu campeão ou dos seus soldados)
     if (t.hp <= 0) return; t.hp -= dmg;
     if (t.gate) { // portão do duelo: fica no chão como ruína
-      if (t.hp > 0) return; t.hp = 0; g.gold += 150; gainXp(g, 60); g.siege[t.route] = true;
-      g.events.push({ k: 'gatedown', x: t.x, y: t.y, gold: 150, mine: false, route: t.route }); g.foe.events.push({ k: 'gatedown', x: t.x, y: t.y, mine: true, route: t.route }); return;
+      if (t.hp > 0) return; t.hp = 0; for (const V of matesOf(g)) { V.gold += V === g ? 150 : 75; gainXp(V, 60); } g.siege[t.route] = true;
+      for (const V of matesOf(g)) V.events.push({ k: 'gatedown', x: t.x, y: t.y, gold: V === g ? 150 : 75, mine: false, route: t.route }); for (const F of g.foes) F.events.push({ k: 'gatedown', x: t.x, y: t.y, mine: true, route: t.route }); return;
     }
     if (t.hp <= 0) { const i = g.etowers.indexOf(t); if (i >= 0) g.etowers.splice(i, 1); g.gold += 90; gainXp(g, 40); g.events.push({ k: 'etowerdown', x: t.x, y: t.y, gold: 90 });
-      if (g.foe) { g.foe.towersLost++; g.foe.events.push({ k: 'towerdown', x: t.x, y: t.y, id: t.id }); } }
+      if (g.foe) for (const F of g.foes) { F.towersLost++; F.events.push({ k: 'towerdown', x: t.x, y: t.y, id: t.id }); } }
   }
   function hitECore(g, dmg) {
     const c = g.ecore; if (!c || c.hp <= 0) return;
@@ -1034,11 +1090,11 @@ const SIM = (() => {
   const CLASSIC_WAVES = 40; // o Clássico termina na rodada 40; o Survival não tem fim
   const SURV = { gold: 0.15, lateFrom: 60, late: 0.01 }; // Survival: ouro por abate × curva da rodada ^ gold; depois da rodada lateFrom, a vida das ondas ganha +late por rodada (como o freeplay do BTD6)
   const lateHp = (g, wave) => g.mode === 'survival' ? 1 + SURV.late * Math.max(0, wave - SURV.lateFrom) : 1;
-  function newGame(heroId = 'kaela', mode = 'classico') {
+  function newGame(heroId = 'kaela', mode = 'classico', seed = 1) {
     if (!HEROES[heroId]) heroId = 'kaela';
     const g = { mode, paidWave: 0, gold: BAL.gold0, lives: 20, maxLives: 20, wave: 0, maxWave: mode === 'classico' ? CLASSIC_WAVES : Infinity, state: 'play', t: 0, countdown: 20, // começa sozinho: a rodada 1 sai em 20 s (o botão adianta)
       enemies: [], towers: [], shots: [], events: [], queue: [], nextId: 1, kills: 0, leaked: 0, towersLost: 0,
-      neutrals: [], camps: CAMPS.map(c => ({ ...c, back: 0 })), runeT: 0,
+      neutrals: [], camps: newCamps(), runeT: 0, seed: seed | 0, godAt: LAIRT.first, godLast: null, godNext: null, godWarn: false,
       zones: [], tbuffs: [], pending: [], sendIncome: 0, sentChamp: 0,
       hero: { id: heroId, ...HERO_HOME, tx: null, ty: null, lvl: 1, xp: 0, hp: HEROES[heroId].lv(1).hp, dead: false, respawn: 0, lastHit: -99, buffs: [], atk: 0,
         cd: 0, qcd: 0, wcd: 0, rcd: 0, ang: -0.6, moving: false, dealt: 0, kills: 0, focus: null, items: [], talents: [], perks: [] }, income: 0 };
@@ -1052,11 +1108,31 @@ const SIM = (() => {
     if (!h.dead) h.hp += heroStats(h).hp - before;
     g.events.push({ k: 'talent', x: h.x, y: h.y }); return true;
   }
-  function spawnCamps(g) { // acampamento vazio volta 3 rodadas depois de limpo
+  const newCamps = () => [...Array(SLOTS_J)].map((_, id) => ({ id, spot: -1, x: 0, y: 0, back: 0 }));
+  function spawnCamps(g) { // vaga limpa volta 3 rodadas depois, com outro bicho, em outro ponto da mata
     for (const c of g.camps) if (g.wave >= c.back && !g.neutrals.some(m => m.camp === c.id)) {
-      const hp = ENEMIES[c.type].hp * (1 + 0.15 * g.wave);
-      g.neutrals.push({ id: g.nextId++, type: c.type, camp: c.id, x: c.x, y: c.y, hp, maxHp: hp, ang: Math.PI, slow: 0, slowT: 0, stunT: 0, acd: 1, aggro: false, fighting: false, wave: Math.max(1, g.wave), lane: -1, d: 0 });
+      let type = c.type, sorte = 0;
+      if (!c.fixed) {
+        const usado = new Set(g.camps.filter(o => g.neutrals.some(m => m.camp === o.id)).map(o => o.spot)), livres = CAMPS.map((_, i) => i).filter(i => i !== c.spot && !usado.has(i));
+        if (!livres.length) continue;
+        c.spot = livres[Math.floor(rand(g) * livres.length)]; c.x = CAMPS[c.spot].x; c.y = CAMPS[c.spot].y;
+        type = JUNGLE[Math.floor(rand(g) * JUNGLE.length)]; const r = rand(g); sorte = r < 0.08 ? 2 : r < 0.3 ? 1 : 0;
+      }
+      const hp = ENEMIES[type].hp * (1 + 0.15 * g.wave) * SORTE[sorte].hp;
+      g.neutrals.push({ id: g.nextId++, type, sorte, camp: c.id, x: c.x, y: c.y, hp, maxHp: hp, ang: PI, slow: 0, slowT: 0, stunT: 0, acd: 1, aggro: false, fighting: false, wave: Math.max(1, g.wave), lane: -1, d: 0 });
     }
+  }
+  const godGrow = t => 1 + LAIRT.grow * Math.max(0, t / 60 - 10);
+  function stepLair(g) { // covil: um deus por vez, sorteado, nunca o mesmo duas vezes seguidas
+    if (g.state !== 'play' || g.neutrals.some(m => ENEMIES[m.type].god)) return;
+    const tell = ev => { for (const V of viewsOf(g)) V.events.push({ x: LAIR.x, y: LAIR.y, ...ev }); };
+    if (!g.godNext) { const op = GOD_IDS.filter(k => k !== g.godLast); g.godNext = op[Math.floor(rand(g) * op.length)]; }
+    if (!g.godWarn && g.t >= g.godAt - LAIRT.warn) { g.godWarn = true; tell({ k: 'godsoon', type: g.godNext, s: LAIRT.warn }); }
+    if (g.t < g.godAt) return;
+    const type = g.godNext, hp = LAIRT.hp * (g.duel ? 1 : LAIRT.solo) * godGrow(g.t);
+    g.godLast = type; g.godNext = null; g.godWarn = false;
+    g.neutrals.push({ id: g.nextId++, type, sorte: 0, camp: 'covil', x: LAIR.x, y: LAIR.y, hp, maxHp: hp, ang: PI, slow: 0, slowT: 0, stunT: 0, acd: 1, pcd: 4, aggro: false, fighting: false, wave: Math.max(1, g.wave), lane: -1, d: 0, marks: [] });
+    tell({ k: 'godspawn', type });
   }
 
   const towerAt = (g, sock) => g.towers.find(t => t.sock === sock);
@@ -1066,7 +1142,7 @@ const SIM = (() => {
     if (!canPlace(g, sock, type)) return null;
     const c = TOWERS[type].levels[0].cost, S = SOCKETS[sock]; g.gold -= c;
     const t = { id: g.nextId++, born: g.wave, max: g.mode === 'survival' ? 5 : 4, type, sock, x: S.x, y: S.y, lvl: 0, spec: null, bonus: S.bonus || null, shots: 0, spent: c, cd: 0, ang: -Math.PI / 2, mode: 'first', dealt: 0, kills: 0, hp: TOWER_HP[0], maxHp: TOWER_HP[0] };
-    if (g.duel) t.etower = true; // para o outro time ela é torre inimiga
+    if (g.duel) { t.etower = true; t.own = g.key; } // para o outro time ela é torre inimiga; own: quem construiu
     g.towers.push(t); g.events.push({ k: 'build', x: t.x, y: t.y }); return t;
   }
   const levelStats = (type, lvl, spec) => { // nível 6 (só no Survival): o último da especialização com +60% de dano e +10% de alcance
@@ -1092,7 +1168,7 @@ const SIM = (() => {
   }
   const sellValue = (t, g) => g && !g.duel && t.born === g.wave && t.hp >= t.maxHp ? t.spent : Math.floor(t.spent * 0.7 * Math.max(0.3, t.hp / t.maxHp)); // construída nesta rodada e inteira: devolve tudo (só nos modos sozinhos)
   function sell(g, t) {
-    const i = g.towers.indexOf(t); if (i < 0) return 0;
+    const i = g.towers.indexOf(t); if (i < 0 || (t.own && t.own !== g.key)) return 0; // em time, só quem construiu vende
     const v = sellValue(t, g); g.towers.splice(i, 1); g.gold += v;
     g.events.push({ k: 'sell', x: t.x, y: t.y, gold: v }); return v;
   }
@@ -1143,13 +1219,13 @@ const SIM = (() => {
   function hurt(g, e, dmg, kind, pierce, src) {
     if (e.hp <= 0 || e.dead) return 0;
     const E = ENEMIES[e.type];
-    if (E.neutral) { e.aggro = true; e.by = g.side; } // no duelo a criatura persegue e premia quem a atacou
+    if (E.neutral) { e.aggro = true; e.by = g.key; } // com mais de um jogador a criatura persegue e premia quem a atacou
     if (src && src.sock != null) { // torre: Bênção Rúnica e aura do campeão
       if (g.runeT > 0) dmg *= 1.25;
-      if (g.aura && !g.hero.dead && hyp(g.hero.x - src.x, g.hero.y - src.y) <= 260) dmg *= 1 + g.aura;
+      let aura = 0; for (const V of matesOf(g)) if (V.aura && !V.hero.dead && hyp(V.hero.x - src.x, V.hero.y - src.y) <= 260) aura = Math.max(aura, V.aura); dmg *= 1 + aura;
       dmg *= 1 + towerBuff(g, src, 'dmg');
     }
-    if (src === g.hero && g.bossDmg && (E.boss || E.champ)) dmg *= 1 + g.bossDmg;
+    if (src === g.hero && g.bossDmg && (E.boss || E.champ || E.god)) dmg *= 1 + g.bossDmg;
     if (src === g.hero) { if (g.execute && e.maxHp && e.hp < e.maxHp * 0.3) dmg *= 1 + g.execute; if (g.lowFury) dmg *= 1 + g.lowFury; } // Golpe de Misericórdia / Foice de Perseu e Ira de Ares
     let m;
     if (E.invader) { const H = heroDef(E.invader, e.lvl); m = cut((kind === 'phys' ? H.arm * (1 - (pierce || 0)) : H.res) + (e.def || 0)); } // campeão: pontos por nível + defesa dos itens e reforços
@@ -1160,7 +1236,11 @@ const SIM = (() => {
     if (e.hp <= 0 && e.hero && e.revive && !(e.reviveAt > g.t)) { e.hp = e.maxHp * 0.4; e.reviveAt = g.t + 120; e.view.events.push({ k: 'revive', x: e.x, y: e.y }); return dealt; }
     if (e.hp <= 0) {
       if (e.hero) { e.hp = 0; e.dead = true; e.respawn = Math.min(30, 6 + 1.2 * e.lvl); /* renascer demora mais no fim da partida */ e.tx = e.ty = null; e.focus = null; e.view.events.push({ k: 'herodown', x: e.x, y: e.y }); } // campeão do outro time cai e renasce na base dele
-      const gold = Math.round(E.bounty * BAL.bounty * (1 + (g.goldP || 0)) * (g.mode === 'survival' && !E.neutral ? hpScale(e.wave || 1) ** SURV.gold : 1) * (g.duel && src ? src === g.coreSrc ? 0.25 : src.sock != null ? 0.5 : 1 : 1)); /* no duelo, o que morre no Núcleo ou na torre paga pouco: empurrar a rota não pode enriquecer quem só defende */ g.gold += gold; g.kills++; if (src) src.kills++; gainXp(g, E.bounty); // ** só nos modos sozinhos (Survival)
+      const gold = Math.round(E.bounty * BAL.bounty * (1 + (g.goldP || 0)) * (g.mode === 'survival' && !E.neutral ? hpScale(e.wave || 1) ** SURV.gold : 1) * (g.duel && src ? src === g.coreSrc ? 0.25 : src.sock != null ? 0.5 : 1 : 1)); /* no duelo, o que morre no Núcleo ou na torre paga pouco: empurrar a rota não pode enriquecer quem só defende */ g.kills++; if (src) src.kills++; // ** só nos modos sozinhos (Survival)
+      const T = matesOf(g), meu = src === g.hero || (src && src.sock != null), n = T.length; // em time: soldado e Núcleo dividem o prêmio; abate do campeão ou da torre é de quem fez, com parte para quem está perto
+      if (n > 1 && !meu) for (const V of T) { V.gold += Math.ceil(gold / n); gainXp(V, E.bounty / n); }
+      else { g.gold += gold; gainXp(g, E.bounty); if (n > 1) for (const V of T) if (V !== g && !V.hero.dead && hyp(V.hero.x - e.x, V.hero.y - e.y) <= 650) { gainXp(V, E.bounty * 0.5); if (e.hero) V.gold += Math.round(gold * 0.5); } }
+      if (e.hero) { if (meu) g.hk = (g.hk || 0) + 1; e.view.deaths = (e.view.deaths || 0) + 1; }
       g.events.push({ k: 'kill', x: e.x, y: e.y, gold, type: e.type, ang: e.ang, id: e.id });
       if (src === g.hero && !src.dead) heroKill(g, src);
       if (E.boss && g.mode === 'survival') { g.maxLives++; g.lives++; g.events.push({ k: 'corelife', n: g.maxLives }); } // chefe derrubado: Núcleo mais forte
@@ -1178,7 +1258,7 @@ const SIM = (() => {
     const h = g.hero; if (h.dead) return;
     h.hp -= dmg * (1 - heroStats(h).dr); h.lastHit = g.t;
     if (h.hp <= 0 && heroStats(h).revive && !(h.reviveAt > g.t)) { h.hp = heroStats(h).hp * 0.4; h.reviveAt = g.t + 120; g.events.push({ k: 'revive', x: h.x, y: h.y }); return; }
-    if (h.hp <= 0) { h.hp = 0; h.dead = true; h.respawn = RESPAWN; h.tx = h.ty = null; g.events.push({ k: 'herodown', x: h.x, y: h.y }); }
+    if (h.hp <= 0) { h.hp = 0; h.dead = true; h.respawn = RESPAWN; h.tx = h.ty = null; g.deaths = (g.deaths || 0) + 1; g.events.push({ k: 'herodown', x: h.x, y: h.y }); }
   }
   function hitTower(g, t, dmg) {
     if (t.hp <= 0) return;
@@ -1350,15 +1430,16 @@ const SIM = (() => {
       const n = now - (e.ccAt ?? -99) < 6 ? (e.ccN || 0) + 1 : 0; e.ccAt = now; e.ccN = n; t *= [1, 0.5, 0.25][n] ?? 0;
       if (n >= 2) e.ccImm = now + t + 1; if (t > 0) e.stunT = Math.max(e.stunT || 0, t); return;
     }
-    const E = ENEMIES[e.type], dur = E.boss || E.champ ? t / 2 : t;
+    const E = ENEMIES[e.type], dur = E.boss || E.champ || E.god ? t / 2 : t;
+    if (E.god) { if (e.stunT > 0 || e.ccRest > 0) return; e.stunT = dur; e.ccRest = 4; return; } // deus: quase não se atordoa
     if (!(e.lane >= 0) || e.dir) { e.stunT = Math.max(e.stunT || 0, dur); return; } // criaturas da mata e soldados do duelo: regra antiga
     if (e.stunT > 0 || e.ccRest > 0) return; // ondas: atordoado não renova, e depois fica imune por CC_REST s (senão torres de controle prendem a horda para sempre)
     e.stunT = dur;
   }
   function towerBuff(g, t, f) { // soma dos reforços ativos que alcançam esta torre
     let v = 0;
-    for (const b of g.tbuffs || []) {
-      if (b.r) { if (b.follow && g.hero.dead) continue; const o = b.follow ? g.hero : b; if (hyp(t.x - o.x, t.y - o.y) > b.r) continue; }
+    for (const V of matesOf(g)) for (const b of V.tbuffs || []) {
+      if (b.r) { if (b.follow && V.hero.dead) continue; const o = b.follow ? V.hero : b; if (hyp(t.x - o.x, t.y - o.y) > b.r) continue; }
       v += b[f] || 0;
     }
     return v;
@@ -1411,7 +1492,7 @@ const SIM = (() => {
       if (!best) for (const e of foes(g)) if (near(e) && (!best || e.hp > best.hp)) best = e;
       if (!best) return false;
       const E = ENEMIES[best.type]; ev.x = best.x; ev.y = best.y; h.ang = atan2(best.y - h.y, best.x - h.x);
-      const dmg = best.hero ? A.dmg * 0.5 * (2 - best.hp / best.maxHp) : A.dmg * (E.boss || E.champ ? A.bossMul : 1); // em campeão: metade com vida cheia, cheio quando ele está quase caindo
+      const dmg = best.hero ? A.dmg * 0.5 * (2 - best.hp / best.maxHp) : A.dmg * (E.boss || E.champ || E.god ? A.bossMul : 1); // em campeão: metade com vida cheia, cheio quando ele está quase caindo
       abHit(g, h, A, best, dmg, kind);
     }
     h[k + 'cd'] = A.cd; g.events.push(ev);
@@ -1505,37 +1586,72 @@ const SIM = (() => {
   }
 
   const LEASH = 280; // longe disso do acampamento, a criatura desiste e volta curada
+  const campOf = (g, m) => m.camp === 'covil' ? LAIR : g.camps[m.camp];
+  function godPower(g, m, dt) { // o poder de cada deus, do jeito da história dele
+    const E = ENEMIES[m.type], G = E.god, base = E.neutral.dmg * LAIRT.dmg * (g.duel ? 1 : LAIRT.solo) * godGrow(g.t);
+    const all = viewsOf(g).filter(V => !V.hero.dead), perto = r => all.filter(V => hyp(V.hero.x - m.x, V.hero.y - m.y) <= r), tell = ev => { for (const V of viewsOf(g)) V.events.push({ k: 'godpow', type: m.type, id: m.id, x: m.x, y: m.y, ...ev }); };
+    for (const a of m.marks) if (a.at <= g.t) { a.done = true; for (const V of all) if (hyp(V.hero.x - a.x, V.hero.y - a.y) <= a.r) hitHero(V, base * 2); tell({ x: a.x, y: a.y, r: a.r, hit: true }); }
+    m.marks = m.marks.filter(a => !a.done);
+    if (!m.fighting || (m.pcd -= dt) > 0) return; m.pcd = G.every;
+    if (G.pow === 'tempo') { const L = perto(260); if (!L.length) return; for (const V of L) { const h = V.hero; h.slow = Math.max(h.slow || 0, 0.5); h.slowT = Math.max(h.slowT || 0, 2.5); for (const k of SLOTS) if (h[k + 'cd'] > 0) h[k + 'cd'] += 2; } tell({ r: 260 }); }
+    else if (G.pow === 'ceu') { for (const V of perto(320)) m.marks.push({ x: V.hero.x, y: V.hero.y, r: 95, at: g.t + 1.3 }); }
+    else if (G.pow === 'raio') { const L = perto(300); for (const V of L) hitHero(V, base * 1.1); if (L.length) tell({ r: 300, pts: L.map(V => [V.hero.x, V.hero.y]) }); }
+    else if (G.pow === 'lanca') { let b = null; for (const V of perto(440)) if (!b || V.hero.hp / heroStats(V.hero).hp < b.hero.hp / heroStats(b.hero).hp) b = V; if (b) { hitHero(b, base * 1.5); tell({ x1: b.hero.x, y1: b.hero.y }); } }
+    else if (G.pow === 'balanca') { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.02); tell({ r: 120 }); }
+  }
   function stepNeutrals(g, dt) {
-    const h = g.hero, mine = m => (m.by ?? g.side) === g.side;
+    const h = g.hero, mine = m => (m.by ?? g.key) === g.key;
+    if (!g.duel || g.first) stepLair(g);
     for (const m of g.neutrals) {
       if (m.hp <= 0) continue;
-      if (g.duel && (m.aggro ? !mine(m) : g.side !== 'b')) continue; // no duelo cada bicho anda uma vez por passo: o irritado com quem o atacou, o parado com o azul
-      const N = ENEMIES[m.type].neutral, c = g.camps[m.camp];
+      if (g.duel && (m.aggro ? !mine(m) : !g.first)) continue; // com mais de um jogador cada bicho anda uma vez por passo: o irritado com quem o atacou, o parado com o primeiro
+      const E = ENEMIES[m.type], N = E.neutral, c = campOf(g, m), leash = E.god ? LAIRT.leash : LEASH;
+      if (E.god) godPower(g, m, dt);
       if (m.stunT > 0) { m.stunT -= dt; m.fighting = false; continue; }
-      if (m.aggro && (h.dead || hyp(h.x - c.x, h.y - c.y) > LEASH)) { m.aggro = false; m.hp = m.maxHp; if (h.focus === m.id) h.focus = null; }
+      if (m.ccRest > 0) m.ccRest -= dt;
+      if (m.aggro && (h.dead || hyp(h.x - c.x, h.y - c.y) > leash)) {
+        const V2 = E.god ? viewsOf(g).find(V => V !== g && !V.hero.dead && hyp(V.hero.x - c.x, V.hero.y - c.y) <= leash) : null; // deus com mais gente no covil vira para o próximo
+        if (V2) { m.by = V2.key; continue; }
+        m.aggro = false; m.hp = m.maxHp; if (m.marks) m.marks = []; if (h.focus === m.id) h.focus = null;
+      }
       const tx = m.aggro ? h.x : c.x, ty = m.aggro ? h.y : c.y, d = hyp(tx - m.x, ty - m.y);
       m.fighting = m.aggro && d <= N.range;
       if (m.fighting) {
         m.ang = atan2(ty - m.y, tx - m.x);
-        if ((m.acd -= dt) <= 0) { m.acd = N.rate; hitHero(g, N.dmg * (1 + 0.08 * g.wave)); g.events.push({ k: 'eshot', x0: m.x, y0: m.y, x1: h.x, y1: h.y, type: 'vorna', splash: 0, id: m.id }); }
+        const furia = E.god?.pow === 'sede' && m.hp < m.maxHp / 2;
+        if ((m.acd -= dt) <= 0) {
+          m.acd = N.rate / (furia ? 1.45 : 1);
+          let dmg = E.god ? N.dmg * LAIRT.dmg * (g.duel ? 1 : LAIRT.solo) * godGrow(g.t) : N.dmg * (1 + 0.08 * g.wave) * SORTE[m.sorte || 0].dmg;
+          if (E.god?.pow === 'balanca') dmg *= 1 + 0.7 * (1 - Math.max(0, h.hp) / heroStats(h).hp); // coração mais pesado, golpe mais forte
+          hitHero(g, dmg); if (furia) m.hp = Math.min(m.maxHp, m.hp + dmg * 0.5);
+          g.events.push({ k: 'eshot', x0: m.x, y0: m.y, x1: h.x, y1: h.y, type: 'vorna', splash: 0, id: m.id });
+        }
       } else if (d > 3) { const mv = Math.min(d, 120 * dt); m.x += (tx - m.x) / d * mv; m.y += (ty - m.y) / d * mv; m.ang = atan2(ty - m.y, tx - m.x); }
     }
     for (const m of g.neutrals) if (m.hp <= 0 && !m.done && mine(m)) {
-      m.done = true; const N = ENEMIES[m.type].neutral, gold = N.gold ? N.gold + 6 * g.wave : 0;
-      g.gold += gold; if (N.buff) g.runeT = N.buff; g.camps[m.camp].back = g.wave + (N.back || 3); if (N.siege) g.guardUntil = g.wave + N.siege;
-      if (h.focus === m.id) h.focus = null;
-      const before = heroStats(h).hp; if (h.perks.filter(q => q === N.perk).length < 3) h.perks.push(N.perk); if (!h.dead) h.hp += heroStats(h).hp - before; /* no máximo 3 bônus de cada bicho */ // bônus permanente da caçada
-      g.events.push({ k: 'camp', x: m.x, y: m.y, gold, buff: N.buff || 0, txt: N.txt, type: m.type });
+      m.done = true; const E = ENEMIES[m.type], N = E.neutral, L = SORTE[m.sorte || 0];
+      if (E.god) { g.godAt = g.t + LAIRT.back; g.godLast = m.type; } else g.camps[m.camp].back = g.wave + (N.back || 3);
+      for (const V of E.god ? matesOf(g) : [g]) { // deus: o time inteiro ganha; bicho: só quem matou
+        const H = V.hero, max = E.god ? LAIRT.max : 3, before = heroStats(H).hp; let n = 0, gold = N.gold ? N.gold + 6 * g.wave : 0;
+        if (N.buff) V.runeT = N.buff; if (N.siege) V.guardUntil = g.wave + N.siege;
+        for (let i = 0; i < L.x; i++) if (H.perks.filter(q => q === N.perk).length < max) { H.perks.push(N.perk); n++; } // bônus permanente da caçada, com teto por bicho
+        if (!n) gold += 60; if (L.gold) gold += L.gold + 8 * g.wave; V.gold += gold; // teto cheio: ouro no lugar
+        if (H.focus === m.id) H.focus = null;
+        if (!H.dead) H.hp = Math.max(1, H.hp + heroStats(H).hp - before);
+        V.events.push({ k: 'camp', x: m.x, y: m.y, gold, buff: N.buff || 0, txt: n ? (n > 1 ? `2× ${N.txt}` : N.txt) : `${E.name}: bônus no máximo`, type: m.type, sorte: m.sorte || 0, god: !!E.god });
+      }
+      if (E.god) for (const V of viewsOf(g)) V.events.push({ k: 'goddown', x: m.x, y: m.y, type: m.type, mine: matesOf(g).includes(V), txt: N.txt });
     }
     g.neutrals = g.neutrals.filter(m => m.hp > 0 || (!m.done && !mine(m))); // o prêmio de quem matou sai na vez dele
   }
 
   function stepTowers(g, dt) {
     for (const t of g.towers) {
+      if (t.own && t.own !== g.key) continue; // em time, cada um cuida das torres que construiu
       t.cd -= dt; if (t.cd > 0) continue;
       const S = stats(t), e = pick(g, t, S, TOWERS[t.type].air || !!SOCK_BONUS[t.bonus]?.air);
       if (!e) { t.cd = 0; continue; }
-      const near = g.auraRate && !g.hero.dead && hyp(g.hero.x - t.x, g.hero.y - t.y) <= 260 ? g.auraRate : 0;
+      let near = 0; for (const V of matesOf(g)) if (V.auraRate && !V.hero.dead && hyp(V.hero.x - t.x, V.hero.y - t.y) <= 260) near = Math.max(near, V.auraRate);
       fire(g, t, e, S); t.cd += S.rate / (1 + towerBuff(g, t, 'rate') + near);
     }
   }
@@ -1566,18 +1682,21 @@ const SIM = (() => {
   // Cada time é um "ponto de vista" com as mesmas peças do jogo sozinho: campeão (nível, itens, talentos, habilidades), ouro, torres que ele mesmo
   // constrói, soldados e Núcleo. O tempo, as rodadas e os bichos da mata são da partida e valem para os dois. Nada aqui sorteia: comandos iguais dão a mesma partida.
   const DUEL = { core: 3200, perLife: 160, every: 26, first: 8, gold: n => 15 + n * 2 };
-  const RED_HOME = { x: SPAWN.x - 140, y: SPAWN.y + 100 };
-  function duelView(M, side, heroId) {
+  function duelTeam(side, coreHp = DUEL.core, gateHp = 1500) { // o que é do time: Núcleo, portões, torres e soldados
+    const b = side === 'b', home = b ? { x: BASE.x, y: BASE.y } : { x: SPAWN.x, y: SPAWN.y - 10 };
+    const gates = LANE_ROUTES.map(([L0], route) => { const L = LANES[L0], [x, y] = posAt(L, b ? L.len - 360 : 360); return { id: (b ? -10 : -20) - route, gate: true, etower: true, route, x, y, hp: gateHp, maxHp: gateHp, r: 30 }; });
+    return { side, home, gates, siege: [false, false, false], guardUntil: 0, towers: [], allies: [], core: { id: b ? -1 : -2, x: home.x, y: home.y, hp: coreHp, maxHp: coreHp, ecore: true, r: 40 } };
+  }
+  function duelView(M, T, heroId, key, n = 0) { // um jogador: campeão, ouro e habilidades dele; o resto é do time T
     if (!HEROES[heroId]) heroId = 'kaela';
-    const b = side === 'b', home = b ? { x: BASE.x, y: BASE.y } : { x: SPAWN.x, y: SPAWN.y - 10 }, heroHome = b ? HERO_HOME : RED_HOME, L1 = HEROES[heroId].lv(1);
-    const core = { id: b ? -1 : -2, x: home.x, y: home.y, hp: DUEL.core, maxHp: DUEL.core, ecore: true, r: 40 };
-    const gates = LANE_ROUTES.map(([L0], route) => { const L = LANES[L0], [x, y] = posAt(L, b ? L.len - 360 : 360); return { id: (b ? -10 : -20) - route, gate: true, etower: true, route, x, y, hp: 1500, maxHp: 1500, r: 30 }; });
-    const V = { side, duel: true, home, heroHome, flip: !b, core, gates, siege: [false, false, false], guardUntil: 0, gold: BAL.gold0, income: 0, kills: 0, leaked: 0, towersLost: 0, sendIncome: 0, sentChamp: 0,
-      towers: [], allies: [], enemies: [], shots: [], events: [], zones: [], tbuffs: [], pending: [], queue: [], runeT: 0, maxWave: Infinity, arena: null };
+    const side = T.side, b = side === 'b', H0 = b ? HERO_HOME : RED_HOME, heroHome = { x: H0.x + [0, 46, -46][n] * (b ? 1 : -1), y: H0.y + [0, 30, -30][n] }, L1 = HEROES[heroId].lv(1), { core } = T;
+    const V = { M, side, key, duel: true, first: false, home: T.home, heroHome, flip: !b, core, gates: T.gates, siege: T.siege, gold: BAL.gold0, income: 0, kills: 0, leaked: 0, towersLost: 0, sendIncome: 0, sentChamp: 0,
+      enemies: [], shots: [], events: [], zones: [], tbuffs: [], pending: [], queue: [], runeT: 0, maxWave: Infinity, arena: null, hk: 0, deaths: 0 };
     V.hero = { id: heroId, type: 'inv_' + heroId, hero: true, view: V, ...heroHome, tx: null, ty: null, lvl: 1, xp: 0, hp: L1.hp * 1.6, maxHp: L1.hp * 1.6, dead: false, respawn: 0, lastHit: -99, buffs: [], atk: 0,
       cd: 0, qcd: 0, wcd: 0, rcd: 0, ang: b ? -0.6 : 2.5, moving: false, dealt: 0, kills: 0, focus: null, items: [], talents: [], perks: [], lane: -1, d: 0, slow: 0, slowT: 0, stunT: 0, wave: 1, fighting: true, dr: 0 };
     const acc = (k, get, set) => Object.defineProperty(V, k, { get, set, enumerable: true });
-    for (const k of ['t', 'wave', 'countdown', 'nextId', 'neutrals', 'camps']) acc(k, () => M[k], v => { M[k] = v; });
+    for (const k of ['t', 'wave', 'countdown', 'nextId', 'neutrals', 'camps', 'seed', 'godAt', 'godLast', 'godNext', 'godWarn']) acc(k, () => M[k], v => { M[k] = v; });
+    for (const k of ['towers', 'allies', 'guardUntil']) acc(k, () => T[k], v => { T[k] = v; });
     acc('state', () => M.state === 'over' ? (M.winner === side ? 'won' : 'lost') : M.state, v => { if (v === 'won' || v === 'lost') duelOver(M, v === 'won' ? side : b ? 'r' : 'b'); else if (M.state !== 'over') M.state = v; });
     acc('lives', () => Math.ceil(core.hp / DUEL.perLife), v => { core.hp = Math.max(0, Math.min(core.maxHp, v * DUEL.perLife)); if (core.hp <= 0) duelOver(M, b ? 'r' : 'b'); });
     acc('maxLives', () => core.maxHp / DUEL.perLife, v => { core.maxHp = v * DUEL.perLife; });
@@ -1587,14 +1706,23 @@ const SIM = (() => {
     if (M.state === 'over') return; M.state = 'over'; M.winner = winner;
     for (const V of M.views) V.events.push({ k: V.side === winner ? 'won' : 'lost' });
   }
-  function newDuel(heroB, heroR) {
-    const M = { t: 0, wave: 0, countdown: DUEL.first, nextId: 1, state: 'play', winner: null, neutrals: [], camps: CAMPS.map(c => ({ ...c, back: 0 })), sq: [] };
-    const b = duelView(M, 'b', heroB), r = duelView(M, 'r', heroR);
-    b.foe = r; r.foe = b; b.etowers = r.towers; r.etowers = b.towers; b.ecore = r.core; r.ecore = b.core; b.egates = r.gates; r.egates = b.gates;
-    M.camps.push({ id: M.camps.length, type: 'guardian', x: 1020, y: 490, back: 8 }); // o Guardião aparece na rodada 8
-    M.views = [b, r]; M.b = b; M.r = r; spawnCamps(b); duelEnemies(M); return M;
+  const newMatch = seed => ({ t: 0, wave: 0, countdown: DUEL.first, nextId: 1, state: 'play', winner: null, neutrals: [], camps: newCamps(), sq: [], seed: seed | 0, godAt: LAIRT.first, godLast: null, godNext: null, godWarn: false });
+  function linkTeams(M, B, R) { // liga os dois times: companheiros, adversários, torres, portões e Núcleo de cada lado
+    for (const [A, F] of [[B, R], [R, B]]) for (const V of A) Object.assign(V, { mates: A, foes: F, foe: F[0], etowers: F[0].towers, ecore: F[0].core, egates: F[0].gates });
+    M.views = [...B, ...R]; M.b = B[0]; M.r = R[0]; B[0].first = true; B[0].lead = R[0].lead = true;
+    spawnCamps(M.b); duelEnemies(M); return M;
   }
-  function duelEnemies(M) { for (const V of M.views) { const F = V.foe; V.enemies = F.allies.filter(a => a.hp > 0); if (!F.hero.dead) V.enemies.push(F.hero); } }
+  function newDuel(heroB, heroR, seed = 1) {
+    const M = newMatch(seed);
+    M.camps.push({ id: M.camps.length, fixed: true, type: 'guardian', x: 1020, y: 490, back: 8 }); // o Guardião aparece na rodada 8
+    return linkTeams(M, [duelView(M, duelTeam('b'), heroB, 'b')], [duelView(M, duelTeam('r'), heroR, 'r')]);
+  }
+  function newTeam(seats, seed = 1) { // 3v3: seats = 6 lugares { hero, bot }, os 3 primeiros no azul
+    const M = newMatch(seed), T = { b: duelTeam('b', 16000, 7000), r: duelTeam('r', 16000, 7000) }; /* três batendo juntos: bases mais duras */ M.team = true;
+    const V = seats.map((o, i) => { const side = i < 3 ? 'b' : 'r', v = duelView(M, T[side], o.hero, side + i, i % 3); v.team = true; v.seat = i; v.bot = !!o.bot; return v; });
+    return linkTeams(M, V.slice(0, 3), V.slice(3));
+  }
+  function duelEnemies(M) { for (const V of M.views) { V.enemies = V.foe.allies.filter(a => a.hp > 0); for (const F of V.foes) if (!F.hero.dead) V.enemies.push(F.hero); } }
   function duelWave(M) { // rodada: soldados iguais pelas três rotas, dos dois lados, e o mesmo ouro para cada time
     const n = ++M.wave, k = hpScale(n), cnt = 3 + Math.floor(n / 4), gold = DUEL.gold(n);
     for (const V of M.views) { V.gold += gold; V.events.push({ k: 'wave', n, bonus: 0, duel: gold, per: cnt, lanes: [0, 1, 2], named: [] }); }
@@ -1632,9 +1760,9 @@ const SIM = (() => {
   }
   function duelCore(g, dt) { // o Núcleo atira em quem chega perto: soldados primeiro, depois o campeão
     if ((g.coreCd = (g.coreCd || 0) - dt) > 0) return;
-    const c = g.core, fh = g.foe.hero; let tgt = null, bd = CORE.erange;
+    const c = g.core; let tgt = null, bd = CORE.erange;
     for (const e of g.enemies) if (e.hp > 0 && !e.hero) { const d = hyp(e.x - c.x, e.y - c.y); if (d < bd) { bd = d; tgt = e; } }
-    if (!tgt && !fh.dead && hyp(fh.x - c.x, fh.y - c.y) < CORE.erange) tgt = fh;
+    if (!tgt) for (const { hero: fh } of g.foes) if (!fh.dead && hyp(fh.x - c.x, fh.y - c.y) < bd) { bd = hyp(fh.x - c.x, fh.y - c.y); tgt = fh; }
     if (!tgt) { g.coreCd = 0.2; return; }
     g.coreCd = CORE.rate; g.coreSrc ||= { dealt: 0, kills: 0 };
     hurt(g, tgt, 26 + 5 * g.wave, 'magic', 0, g.coreSrc);
@@ -1643,18 +1771,60 @@ const SIM = (() => {
   function stepDuel(M, dt) {
     if (M.state !== 'play') return;
     duelEnemies(M);
-    const VS = (M.step = (M.step || 0) + 1) % 2 ? M.views : [M.r, M.b]; // quem age primeiro alterna a cada passo: nenhum lado leva vantagem por ordem
-    for (const V of VS) stepHero(V, dt);
+    const VS = (M.step = (M.step || 0) + 1) % 2 ? M.views : [...M.views].reverse(); // quem age primeiro alterna a cada passo: nenhum lado leva vantagem por ordem
+    for (const V of VS) { if (V.bot) botThink(V); stepHero(V, dt); }
     M.t += dt;
+    if (M.team && (M.payT = (M.payT || 0) + dt) >= 1) { M.payT -= 1; for (const V of VS) { V.gold += 2; gainXp(V, 3); } } // 3v3: o mapa é grande e o prêmio é dividido; renda fixa para ninguém ficar para trás
     if ((M.countdown -= dt) <= 0) duelWave(M);
     if (M.sq.length && M.sq.some(q => q.at <= M.t)) { const due = M.sq.filter(q => q.at <= M.t); M.sq = M.sq.filter(q => q.at > M.t); for (const q of due) duelSoldier(M, q); }
     duelEnemies(M);
-    for (const V of VS) duelSoldiers(V, dt);
-    for (const V of VS) { stepNeutrals(V, dt); duelCore(V, dt); stepAbilities(V, dt); if (V.runeT > 0) V.runeT = Math.max(0, V.runeT - dt); stepTowers(V, dt); }
+    for (const V of VS) if (V.lead) duelSoldiers(V, dt);
+    for (const V of VS) { stepNeutrals(V, dt); if (V.lead) duelCore(V, dt); stepAbilities(V, dt); if (V.runeT > 0) V.runeT = Math.max(0, V.runeT - dt); stepTowers(V, dt); }
     for (const V of VS) stepShots(V, dt);
   }
 
+  // ---------- bots do 3v3: compram, escolhem talentos, constroem, caçam, seguem a rota, lutam e recuam. Nada sorteado aqui: iguais em todos os aparelhos. ----------
+  function botThink(V) {
+    const M = V.M, h = V.hero, n = V.seat % 3; if (M.t < (V.nextThink || 0) || M.state !== 'play') return; V.nextThink = M.t + 0.4 + 0.03 * V.seat;
+    const patrono = { Tanque: 1, Suporte: 1, Mago: 2 }[roleKey(h)] ?? 0; while (talentPending(h)) pickTalent(V, TALENTS[h.talents.length][patrono].id);
+    for (let i = 0; i < 3; i++) { const sg = suggest(V); if (!sg || !sg.ok || !buyItem(V, sg.id)) break; }
+    const minhas = V.towers.filter(t => t.own === V.key);
+    if (V.wave >= 2 && V.gold > 180 && minhas.length < Math.min(5, 1 + V.wave / 5)) { // uma torre perto do portão da rota dele
+      const G = V.gates[n], tipo = ORDER[(minhas.length + n) % 4], livres = SOCKETS.filter(o => canPlace(V, o.id, tipo) && hyp(o.x - G.x, o.y - G.y) < 420);
+      if (livres.length) { livres.sort((a, b) => hyp(a.x - G.x, a.y - G.y) - hyp(b.x - G.x, b.y - G.y) || a.id - b.id); place(V, livres[0].id, tipo); }
+    } else if (!suggest(V) || V.gold > 1500) { const t = minhas.find(t => { const c = upgradeCost(t, 'a'); return c != null && V.gold > c + 200; }); if (t) upgrade(V, t, 'a'); }
+    if (h.dead) { V.recua = false; return; }
+    const S = heroStats(h), life = h.hp / S.hp, d = o => hyp(o.x - h.x, o.y - h.y), ordem = u => { if (h.focus !== u.id) orderAt(V, u.x, u.y, u.id); };
+    const foeH = V.foes.filter(F => !F.hero.dead).map(F => F.hero), ali = V.mates.filter(A => A !== V && !A.hero.dead && d(A.hero) < 520).length, ini = foeH.filter(f => d(f) < 520);
+    const alvo = ini.filter(f => d(f) < S.range + 220 && hyp(f.x - V.ecore.x, f.y - V.ecore.y) > 330).sort((a, b) => a.hp - b.hp || a.x - b.x)[0];
+    for (const k of SLOTS) { // habilidades: no campeão inimigo, no deus que está caçando, ou num grupo de soldados
+      const A = S[k]; if (h[k + 'cd'] > 0) continue;
+      if (A.kind === 'core') { if (V.lives <= V.maxLives - 4) cast(V, k); continue; }
+      const alc = AIMED(A) ? (A.range || A.len || 200) : Math.max(A.r || 0, 220), caca = V.neutrals.find(m => m.id === h.focus && m.hp > 0);
+      const u = alvo && d(alvo) < alc ? alvo : caca && d(caca) < alc ? caca : k !== 'r' ? V.enemies.filter(e => d(e) < alc).sort((a, b) => b.hp - a.hp || a.x - b.x)[0] : null;
+      if (u) AIMED(A) ? cast(V, k, u.x, u.y) : cast(V, k);
+    }
+    if (V.recua ? life < 0.85 : life < 0.3 || (life < 0.6 && ini.length > ali + 1)) { V.recua = true; moveHero(V, V.heroHome.x, V.heroHome.y); return; }
+    V.recua = false;
+    const defende = foeH.find(f => hyp(f.x - V.home.x, f.y - V.home.y) < 420); if (defende && d(defende) < 900) return ordem(defende);
+    if (alvo && (life > 0.45 || alvo.hp < h.hp) && (h.lvl + 1 >= alvo.lvl || ali >= ini.length)) return ordem(alvo);
+    const deus = V.neutrals.find(m => ENEMIES[m.type].god && m.hp > 0), amigo = deus && deus.aggro && V.mates.some(A => !A.bot && deus.by === A.key); // pessoa do time enfrentando o deus: ajuda
+    if (deus && life > 0.7 && (amigo || (M.t >= 600 && n !== 0 && V.mates.filter(A => !A.hero.dead).length >= 2))) return d(deus) > 700 ? moveHero(V, LAIR.x + (V.side === 'b' ? -150 : 150), LAIR.y) : ordem(deus);
+    if (n === 2 && life > 0.5) { // caçador do time: o bicho mais perto que ele aguenta, na metade dele da mata
+      const m = V.neutrals.filter(m => !ENEMIES[m.type].god && m.hp > 0 && m.hp < S.dmg / S.rate * 22 && d(m) < 1000 && hyp(m.x - V.home.x, m.y - V.home.y) < hyp(m.x - V.foe.home.x, m.y - V.foe.home.y)).sort((a, b) => d(a) - d(b) || a.id - b.id)[0];
+      if (m) return ordem(m);
+    }
+    const b = V.side === 'b', frente = V.allies.filter(a => a.hp > 0 && Math.floor(a.lane / 2) === n).sort((x, y) => b ? x.d - y.d : y.d - x.d)[0];
+    if (!frente) { const G = V.gates[n].hp > 0 ? V.gates[n] : V.home; if (d(G) > 160) attackMove(V, G.x + (b ? 70 : -70), G.y + (b ? -40 : 40)); return; }
+    const pred = [...V.egates.filter(t => t.hp > 0), ...V.etowers].find(t => hyp(t.x - frente.x, t.y - frente.y) < 150) || (V.egates.some(t => t.hp <= 0) && hyp(V.ecore.x - frente.x, V.ecore.y - frente.y) < 160 ? V.ecore : null);
+    if (pred && life > 0.5) return ordem(pred);
+    const L = LANES[frente.lane], [x, y] = posAt(L, frente.d + (b ? 70 : -70)), perto = V.enemies.filter(e => !e.hero && d(e) < S.range + 120).sort((p, q) => p.hp - q.hp || p.id - q.id)[0];
+    if (perto && hyp(x - h.x, y - h.y) < 260) return ordem(perto);
+    if (hyp(x - h.x, y - h.y) > 60) moveHero(V, x, y);
+  }
+
   function step(g, dt) {
+    if (g.team) return stepDuel(g.M, dt); // 3v3 sozinho com bots
     stepHero(g, dt);
     if (g.state !== 'play') return;
     g.t += dt;
@@ -1705,10 +1875,10 @@ const SIM = (() => {
     else if (g.wave >= g.maxWave && !g.queue.length && !g.enemies.length) { payRound(g); g.state = 'won'; g.events.push({ k: 'won' }); }
   }
 
-  return { BAL, W, H, BASE, SPAWN, MOUTH, LANES, LANE_ROUTES, LANE_NAMES, RIVER, CAMPS, SOCKETS, SOCK_BONUS, posAt, distTo, laneDist, ENEMIES, TOWERS, ORDER, TOWER_HP, HEROES, HERO_IDS, MAX_LVL, heroStats, xpTo,
+  API = { setMap, MAPA, SLOTS_J, LAIR, LAIRT, GOD_IDS, JUNGLE, SORTE, newTeam, viewsOf, BAL, W, H, BASE, SPAWN, MOUTH, LANES, LANE_ROUTES, LANE_NAMES, RIVER, CAMPS, SOCKETS, SOCK_BONUS, posAt, distTo, laneDist, ENEMIES, TOWERS, ORDER, TOWER_HP, HEROES, HERO_IDS, MAX_LVL, heroStats, xpTo,
     ITEMS, ITEM_SLOTS, TIERS, BUILDS, roleKey, buyPlan, suggest, owns, TALENTS, TALENT_BY_ID, GODS, godCount, heroHit, talentTier, talentPending, buyItem, sellItem, pickTalent,
     exactMath: { hyp, atan2, sin, cos }, roundGroups, rawGroups, HORDE, CLASSIC_WAVES, SURV, lateHp, ROUND_GOLD, roundLanes, hpScale, newGame, HERO_DEF, heroDef, defPts: pts, defCut: cut, towerAt, canPlace, place, levelStats, stats, upgradeCost, upgrade, sellValue, sell,
-    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL };
+    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL }; return API;
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
 </script>
@@ -1842,7 +2012,7 @@ if (typeof module !== 'undefined') module.exports = ART_SVG;
 
 <script src="som/sons.js"></script>
 <script>
-const { W, H, BASE, SPAWN, LANES, LANE_ROUTES, RIVER, CAMPS, SOCKETS, ENEMIES, TOWERS, ORDER } = SIM;
+let { W, H, BASE, SPAWN, LANES, LANE_ROUTES, RIVER, CAMPS, SOCKETS, LAIR } = SIM; const { ENEMIES, TOWERS, ORDER } = SIM; // os do mapa mudam em useMap
 const $ = s => document.querySelector(s);
 const DESC = {
   sentinel: 'Besta de cristal, rápida e barata. Acerta voadores. Rende pouco contra blindados.',
@@ -1975,7 +2145,7 @@ function cobble() {
   }
   return p;
 }
-const BG_S = 1.5; // resolução do cenário pré-desenhado (px por unidade do mundo)
+let BG_S = 1.5; // resolução do cenário pré-desenhado (px por unidade do mundo)
 const MAP_ART = {};
 const MAP_KEYS = ['grama', 'estrada', 'base0', 'base1', 'base2', 'forte0', 'forte1',
   ...[...Array(8)].map((_, i) => 'arvore' + i), ...[...Array(12)].map((_, i) => 'deco' + i), ...[...Array(8)].map((_, i) => 'ruina' + i), 'portao0', 'portao1'];
@@ -1983,13 +2153,13 @@ const mapReady = Promise.all(MAP_KEYS.map(k => new Promise(res => {
   const img = new Image(); img.onload = () => { MAP_ART[k] = img; res(); }; img.onerror = () => res();
   img.src = 'arte/mapa/' + k + (k === 'grama' || k === 'estrada' ? '.jpg' : '.png');
 })));
-const DECOR = (() => { // mata, pedras e ruínas, fixas
+function mkDecor() { // mata, pedras e ruínas, fixas por mapa
   let s = 21; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const out = [], ruins = [];
   const near = (x, y, P, d) => P.some(o => Math.hypot(o.x - x, o.y - y) < d);
   const clear = (x, y, lane, river) => SIM.laneDist(x, y) > lane && SIM.distTo(x, y, RIVER) > river;
-  for (let i = 0; i < 600 && ruins.length < 16; i++) { // ruínas nas clareiras
+  for (let i = 0; i < 900 && ruins.length < 16 * W * H / 3136000; i++) { // ruínas nas clareiras
     const x = 60 + rnd() * (W - 120), y = 110 + rnd() * (H - 140);
-    if (!clear(x, y, 95, 80) || !clear(x, y - 50, 70, 60) || near(x, y, SOCKETS, 70) || near(x, y, CAMPS, 120) || near(x, y, [BASE, SPAWN], 230) || near(x, y, ruins, 170)) continue;
+    if (!clear(x, y, 95, 80) || !clear(x, y - 50, 70, 60) || near(x, y, SOCKETS, 70) || near(x, y, CAMPS, 120) || near(x, y, [LAIR], 260) || near(x, y, [BASE, SPAWN], 230) || near(x, y, ruins, 170)) continue;
     ruins.push({ k: 'ruina' + Math.floor(rnd() * 8), x, y, s: .72 });
   }
   out.push(...ruins);
@@ -1997,16 +2167,18 @@ const DECOR = (() => { // mata, pedras e ruínas, fixas
     const px = x + (rnd() - .5) * 26, py = y + (rnd() - .5) * 26, roll = rnd();
     const ld = SIM.laneDist(px, py), rd = SIM.distTo(px, py, RIVER);
     if (ld < 66 || rd < 58) { if (rd > 46 && rd < 66 && ld > 70 && roll < .14) out.push({ k: 'deco8', x: px, y: py + 8, s: .42 }); continue; } // juncos na margem
-    if (near(px, py, [BASE, SPAWN], 175) || near(px, py, CAMPS, 105) || near(px, py, ruins, 60) || near(px, py, SOCKETS, 64)) continue;
+    if (near(px, py, [BASE, SPAWN], 175) || near(px, py, CAMPS, 105) || near(px, py, [LAIR], 185) || (Math.abs(px - LAIR.x) < 190 && py > LAIR.y && py < LAIR.y + 260 && roll < .9) || near(px, py, ruins, 60) || near(px, py, SOCKETS, 64)) continue;
     const edge = Math.min(px, py, W - px, H - py), dense = edge < 150 ? .8 : ld > 210 ? .55 : .28;
     const crownOk = clear(px, py - 55, 70, 55) && clear(px, py - 100, 55, 45) && !SOCKETS.some(o => Math.abs(o.x - px) < 55 && py - o.y > -30 && py - o.y < 130) && !ruins.some(o => Math.abs(o.x - px) < 80 && py - o.y > -45 && py - o.y < 150); // copa não cobre estrada, plataforma nem ruína
     if (roll < dense && crownOk) {
       const t = rnd(); out.push({ k: 'arvore' + (t < .6 ? [0, 4, 6, 7][Math.floor(rnd() * 4)] : t < .78 ? 1 : t < .87 ? 5 : t < .94 ? 3 : 2), x: px, y: py, s: .78 + rnd() * .3, tree: true });
     } else if (roll < dense + .09) out.push({ k: 'deco' + [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 2, 4][Math.floor(rnd() * 12)], x: px, y: py, s: .4 + rnd() * .15 });
   }
-  for (const C of CAMPS) for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(); out.push({ k: C.type === 'stag' ? 'deco6' : i % 2 ? 'deco0' : 'deco11', x: C.x + Math.cos(a) * 100, y: C.y + Math.sin(a) * 58, s: .42 }); }
+  for (const C of CAMPS) for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(); out.push({ k: i % 2 ? 'deco0' : 'deco11', x: C.x + Math.cos(a) * 100, y: C.y + Math.sin(a) * 58, s: .42 }); }
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (1.04 + i * .153); out.push({ k: 'ruina' + [2, 5, 1, 6, 3, 0, 4][i], x: LAIR.x + Math.cos(a) * 178, y: LAIR.y + Math.sin(a) * 112, s: .62 }); } // meia-lua de ruínas atrás do covil
   return out.sort((a, b) => a.y - b.y);
-})();
+}
+let DECOR = mkDecor();
 
 const SOCK_RING = { hill: [20, 12.5, 2], altar: [22, 14, 2] }; // círculo de runas de cada arte, medido na imagem: raio x, raio y, deslocamento y
 function sockRing(c, S, grow = 0) { const [rx, ry, dy] = MAP_ART['base' + ({ hill: 1, altar: 2 }[S.bonus] || 0)] ? SOCK_RING[S.bonus] || [23.5, 15, 1] : [20, 20, 0]; c.beginPath(); c.ellipse(S.x, S.y + dy, rx + grow, ry + grow * ry / rx, 0, 0, Math.PI * 2); }
@@ -2027,20 +2199,20 @@ function drawBasePad(c, x, y, r, rgb) {
 }
 
 let bgNoDecor = false;
-const TALL = DECOR.filter(d => d.tree || d.k.startsWith('ruina')); // já em ordem de y
+const altos = () => DECOR.filter(d => d.tree || d.k.startsWith('ruina')); let TALL = altos(); // já em ordem de y
 function renderBg(decor = true) {
   const b = document.createElement('canvas'); b.width = W * BG_S; b.height = H * BG_S;
   const c = b.getContext('2d'); c.setTransform(BG_S, 0, 0, BG_S, 0, 0);
   let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, A = MAP_ART;
   const pat = (img, size) => { const p = c.createPattern(img, 'repeat'); p.setTransform(new DOMMatrix().scale(size / img.width)); return p; };
   c.fillStyle = A.grama ? pat(A.grama, 420) : '#1d3626'; c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 140; i++) { // manchas de luz e sombra na relva
+  for (let i = 0; i < 140 * W * H / 3136000; i++) { // manchas de luz e sombra na relva
     const x = rnd() * W, y = rnd() * H, r = 80 + rnd() * 220, col = rnd() < .45 ? '120,150,60' : '8,26,14';
     const rg = c.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${col},.22)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; c.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   for (const C of CAMPS) { // clareira do acampamento
     c.save(); c.translate(C.x, C.y); c.scale(1, .6);
-    const rg = c.createRadialGradient(0, 0, 10, 0, 0, 120); rg.addColorStop(0, C.type === 'stag' ? 'rgba(200,170,90,.45)' : 'rgba(90,70,40,.45)'); rg.addColorStop(1, 'rgba(60,50,30,0)');
+    const rg = c.createRadialGradient(0, 0, 10, 0, 0, 120); rg.addColorStop(0, 'rgba(110,86,46,.45)'); rg.addColorStop(1, 'rgba(60,50,30,0)');
     c.fillStyle = rg; circle(c, 0, 0, 120); c.fill(); c.restore();
   }
   // rio
@@ -2074,6 +2246,16 @@ function renderBg(decor = true) {
       });
       c.lineCap = 'round'; c.strokeStyle = '#2a1d12'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#8f6c42'; c.lineWidth = 3; c.stroke();
     }
+  }
+  { // covil dos deuses: clareira de pedra com anéis de runas
+    c.save(); c.translate(LAIR.x, LAIR.y); c.scale(1, .62);
+    let rg = c.createRadialGradient(0, 0, 60, 0, 0, 215); rg.addColorStop(0, 'rgba(24,18,34,.96)'); rg.addColorStop(.68, 'rgba(40,32,52,.92)'); rg.addColorStop(.86, 'rgba(60,48,44,.7)'); rg.addColorStop(1, 'rgba(40,34,26,0)'); c.fillStyle = rg; circle(c, 0, 0, 215); c.fill();
+    if (A.estrada) { c.globalAlpha = .34; c.fillStyle = pat(A.estrada, 120); circle(c, 0, 0, 176); c.fill(); c.globalAlpha = 1; }
+    rg = c.createRadialGradient(0, 0, 0, 0, 0, 170); rg.addColorStop(0, 'rgba(190,140,255,.28)'); rg.addColorStop(1, 'rgba(120,70,200,0)'); c.fillStyle = rg; circle(c, 0, 0, 170); c.fill();
+    c.strokeStyle = 'rgba(214,180,110,.55)'; for (const [r, w] of [[166, 4], [150, 1.5], [92, 2.5]]) { c.lineWidth = w; circle(c, 0, 0, r); c.stroke(); }
+    c.fillStyle = 'rgba(232,200,130,.6)'; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; c.save(); c.translate(Math.cos(a) * 158, Math.sin(a) * 158); c.rotate(a); c.fillRect(-1.5, -5, 3, 10); if (i % 3 === 0) c.fillRect(-5, -1.5, 10, 3); c.restore(); }
+    c.strokeStyle = 'rgba(214,180,110,.4)'; c.lineWidth = 2; for (const k of [0, 1]) { poly(c, 3, 92, -Math.PI / 2 + k * Math.PI); c.stroke(); }
+    c.restore();
   }
   // brilho do chão nas bases
   for (const [P, col] of [[SPAWN, '200,50,40'], [BASE, '70,170,240']]) { const rg = c.createRadialGradient(P.x, P.y, 20, P.x, P.y, 190); rg.addColorStop(0, `rgba(${col},.35)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; circle(c, P.x, P.y, 190); c.fill(); }
@@ -2180,12 +2362,20 @@ const svgReady = Promise.all(Object.keys(ART_SVG).flatMap(k => [0, 1].map(f => n
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ART_SVG[k](f));
 }))));
 // arte pintada (gerada no Gemini) substitui o desenho vetorial de quem já tem imagem pronta
-const RASTER = ['kaela', 'brann', 'sylra', 'ilda', 'zarin', 'torvald', 'varek', 'nayla', 'kesh', 'ragna', 'soldier', 'scout', 'siege', 'griffin', 'shaman', 'golem', 'vorna', 'drask', 'morbida', 'colossus', 'serpent', 'boar', 'stag', 'wolf', 'toad',
+const RASTER = ['kaela', 'brann', 'sylra', 'ilda', 'zarin', 'torvald', 'varek', 'nayla', 'kesh', 'ragna', 'soldier', 'scout', 'siege', 'griffin', 'shaman', 'golem', 'vorna', 'drask', 'morbida', 'colossus', 'serpent', 'boar', 'stag', 'wolf', 'toad', 'boitata', 'kitsune', 'minotauro', ...SIM.GOD_IDS,
   ...['sentinel', 'cannon', 'glacial', 'storm', 'lance'].flatMap(t => [...[0, 1, 2].map(l => 'tw_' + t + l), 'sp_' + t + 0, 'sp_' + t + 1])];
-mapReady.then(() => { // cenário pronto: desenha uma vez o mundo inteiro e a miniatura do minimapa
-  miniBg = document.createElement('canvas'); miniBg.width = 448; miniBg.height = 280; miniBg.getContext('2d').drawImage(renderBg(true), 0, 0, 448, 280);
-  bg = renderBg(false); bgNoDecor = true;
-});
+const BGS = {}; let mapOk = false;
+function mapBg() { // desenha uma vez o mundo inteiro e a miniatura do minimapa (guardados por mapa)
+  if (!mapOk) return; const id = SIM.MAPA;
+  if (!BGS[id]) { const m = document.createElement('canvas'); m.width = 448; m.height = 280; m.getContext('2d').drawImage(renderBg(true), 0, 0, 448, 280); BGS[id] = [renderBg(false), m]; }
+  [bg, miniBg] = BGS[id]; bgNoDecor = true;
+}
+mapReady.then(() => { mapOk = true; mapBg(); });
+function useMap(id) { // troca o mapa em uso: o normal (todos os modos) ou o grande (3v3)
+  if (SIM.MAPA === id) return; SIM.setMap(id);
+  ({ W, H, BASE, SPAWN, LANES, LANE_ROUTES, RIVER, CAMPS, SOCKETS, LAIR } = SIM); BOT_SAMPLES = null; BG_S = id === 'grande' ? 1.25 : 1.5;
+  DECOR = mkDecor(); TALL = altos(); mapBg(); const z = cam.z; resize(); cam.z = z; clampCam();
+}
 // poses pintadas no Gemini: 0-3 passo (ou voo), 4 preparo do golpe, 5 golpe; ANIM_K mantém o tamanho do sprite antigo
 const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197};
 const ANIM = {}, AKEY = { shard: 'golem', guardian: 'colossus' };
@@ -2299,7 +2489,7 @@ function portrait(c, id, size, dim) {
 }
 
 /* ---------- tropas inimigas (Horda Rubra) ---------- */
-const ESIZE = { guardian: 100, soldier: 48, scout: 44, siege: 56, griffin: 54, shaman: 48, golem: 50, shard: 28, vorna: 60, drask: 60, morbida: 60, colossus: 104, serpent: 94, boar: 66, stag: 72, wolf: 64, toad: 66 };
+const ESIZE = { guardian: 100, soldier: 48, scout: 44, siege: 56, griffin: 54, shaman: 48, golem: 50, shard: 28, vorna: 60, drask: 60, morbida: 60, colossus: 104, serpent: 94, boar: 66, stag: 72, wolf: 64, toad: 66, boitata: 80, kitsune: 70, minotauro: 82, cronos: 132, atlas: 138, anubis: 128, sekhmet: 126, thor: 130, odin: 130 };
 const lift = e => ENEMIES[e.type].flying ? -16 + Math.sin(time * 4 + e.id) * 2 : 0;
 function drawEnemy(c, e) {
   const eid = typeof e.id === 'number' ? e.id : 3; // o campeão do outro time tem nome no lugar do número
@@ -2310,6 +2500,9 @@ function drawEnemy(c, e) {
   c.save(); c.translate(e.x, e.y);
   c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(0, 1, size * .3 * (1 + ly / 120), size * .11 * (1 + ly / 120), 0, 0, Math.PI * 2); c.fill();
   if (E.champ || E.boss) { c.save(); c.globalCompositeOperation = 'lighter'; const r = size * (.7 + .06 * Math.sin(time * 4 + eid)), au = c.createRadialGradient(0, -size * .4, 4, 0, -size * .4, r); au.addColorStop(0, E.boss ? 'rgba(255,140,60,.28)' : 'rgba(255,70,50,.3)'); au.addColorStop(1, 'rgba(255,40,30,0)'); c.fillStyle = au; circle(c, 0, -size * .4, r); c.fill(); c.restore(); }
+  if (E.god) { c.save(); c.globalCompositeOperation = 'lighter'; const r = size * (.75 + .05 * Math.sin(time * 2.4)), au = c.createRadialGradient(0, -size * .45, 6, 0, -size * .45, r); au.addColorStop(0, `rgba(${E.god.col},.38)`); au.addColorStop(1, `rgba(${E.god.col},0)`); c.fillStyle = au; circle(c, 0, -size * .45, r); c.fill();
+    c.strokeStyle = `rgba(${E.god.col},.7)`; c.lineWidth = 3; c.setLineDash([16, 10]); c.lineDashOffset = -time * 24; c.beginPath(); c.ellipse(0, 2, size * .48, size * .2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+  if (e.sorte) { const sc = e.sorte === 2 ? '255,210,80' : '130,255,190'; c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${sc},${.65 + .3 * Math.sin(time * 5)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 2, size * .42, size * .18, 0, 0, Math.PI * 2); c.stroke(); const au = c.createRadialGradient(0, -size * .4, 4, 0, -size * .4, size * .7); au.addColorStop(0, `rgba(${sc},.3)`); au.addColorStop(1, `rgba(${sc},0)`); c.fillStyle = au; circle(c, 0, -size * .4, size * .7); c.fill(); c.restore(); } // bicho raro brilha
   drawSpr(c, e.type, M.ox, ly + (E.flying ? 0 : M.bob) + M.oy, size * (.8 + .2 * ease), { fx: e._fx, sx: M.sx, sy: M.sy, rot: M.rot, alpha: 1, flash: e._flash, frame: pickFrame(e, E.flying, stunned, size) });
   if (e.burnT > 0 && Math.random() < fdt * 25) fx.push({ k: 'p', add: true, x: e.x + (Math.random() - .5) * size * .4, y: e.y + ly - size * (.2 + Math.random() * .5), vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 40, col: Math.random() < .5 ? '255,150,50' : '255,90,30', s: 3, life: .45, max: .45 });
   if (e.burnT > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,120,40,${.25 + .1 * Math.sin(time * 20 + eid)})`; c.beginPath(); c.ellipse(0, ly - size * .4, size * .28, size * .42, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
@@ -2319,12 +2512,12 @@ function drawEnemy(c, e) {
 }
 function drawBar(c, e) {
   const E = ENEMIES[e.type], named = E.boss || E.champ || E.neutral; if (e.hp >= e.maxHp && !named) return;
-  const w = E.boss ? 76 : E.champ ? 58 : Math.max(22, E.r * 2 + 10), h = named ? 6 : 4, x = e.x - w / 2, y = e.y + lift(e) - ESIZE[e.type] * .9 - 6, f = Math.max(0, e.hp / e.maxHp);
+  const w = E.god ? 110 : E.boss ? 76 : E.champ ? 58 : Math.max(22, E.r * 2 + 10), h = named ? 6 : 4, x = e.x - w / 2, y = e.y + lift(e) - ESIZE[e.type] * .9 - 6, f = Math.max(0, e.hp / e.maxHp);
   c.fillStyle = 'rgba(5,5,5,.85)'; c.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
   e._gh = e._gh == null || e._gh < f ? f : Math.max(f, e._gh - fdt * .7); c.fillStyle = 'rgba(255,236,210,.8)'; c.fillRect(x, y, w * e._gh, h); // rastro do golpe
   const hg = c.createLinearGradient(0, y, 0, y + h); hg.addColorStop(0, '#f0735e'); hg.addColorStop(1, '#a3241c'); c.fillStyle = hg; c.fillRect(x, y, w * f, h);
   if (e.maxHp > 150) { c.fillStyle = 'rgba(0,0,0,.55)'; const step = e.maxHp > 1500 ? 500 : 100; for (let v = step; v < e.maxHp; v += step) c.fillRect(x + w * v / e.maxHp, y, 1, h); }
-  if (named) { c.font = '700 11px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; const nm = E.name.split(',')[0]; c.strokeText(nm, e.x, y - 5); c.fillStyle = E.neutral ? '#c8f0a0' : E.champ ? '#ffb4a4' : '#f2c9a0'; c.fillText(nm, e.x, y - 5); }
+  if (named) { c.font = '700 11px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; const nm = e.hero && e.view._nick ? `${SIM.HEROES[e.id].name} · ${e.view._nick}` : (e.sorte ? SIM.SORTE[e.sorte].name === 'Dourado' ? '★ Dourado · ' : '✦ Abençoado · ' : '') + E.name.split(',')[0]; c.strokeText(nm, e.x, y - 5); c.fillStyle = E.god ? `rgb(${E.god.col})` : e.sorte === 2 ? '#ffd76a' : E.neutral ? '#c8f0a0' : E.champ ? '#ffb4a4' : '#f2c9a0'; c.fillText(nm, e.x, y - 5); }
 }
 
 /* ---------- campeões jogáveis ---------- */
@@ -2362,6 +2555,7 @@ function heroBar(c, h, size) { // barra de vida e nível, estilo MOBA
   h._gh = h._gh == null || h._gh < fr ? fr : Math.max(fr, h._gh - fdt * .7); c.fillStyle = 'rgba(255,236,210,.8)'; c.fillRect(x, y, w * h._gh, 5); // rastro do golpe
   const hg = c.createLinearGradient(0, y, 0, y + 5); hg.addColorStop(0, '#9be890'); hg.addColorStop(1, '#3a8a3e'); c.fillStyle = hg; c.fillRect(x, y, w * fr, 5);
   c.fillStyle = 'rgba(0,0,0,.5)'; for (let v = 100; v < S.hp; v += 100) c.fillRect(x + w * v / S.hp, y, 1, 5);
+  if (h !== g.hero) { const nm = h.view?._nick || SIM.HEROES[h.id].name; c.font = '700 10px Rubik, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(nm, h.x, y - 6); c.fillStyle = '#a8dcff'; c.fillText(nm, h.x, y - 6); } // companheiro de time
 }
 
 /* ---------- elementos vivos do mapa ---------- */
@@ -2468,10 +2662,12 @@ function drawMini() {
   if (miniBg) c.drawImage(miniBg, M.x, M.y, M.w, M.h);
   c.strokeStyle = '#c8a45a'; c.lineWidth = 1.5; c.strokeRect(M.x - 1.5, M.y - 1.5, M.w + 3, M.h + 3);
   const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(M.x + x * k, M.y + y * k, r, 0, Math.PI * 2); c.fill(); };
-  for (const m of g.neutrals) dot(m.x, m.y, d * 1.4, ENEMIES[m.type].neutral.buff ? '#ffe08a' : '#9be07a');
+  for (const m of g.neutrals) { const E = ENEMIES[m.type]; dot(m.x, m.y, E.god ? d * 2.6 : d * 1.4, E.god ? `rgb(${E.god.col})` : m.sorte === 2 ? '#ffd24a' : E.neutral.buff ? '#ffe08a' : '#9be07a'); }
+  c.strokeStyle = 'rgba(214,180,110,.8)'; c.lineWidth = 1.5; c.strokeRect(M.x + LAIR.x * k - d * 1.6, M.y + LAIR.y * k - d * 1.6, d * 3.2, d * 3.2); // covil
   for (const t of g.towers) dot(t.x, t.y, d, '#f0d58c');
   if (g.arena || g.duel) { for (const t of g.etowers) dot(t.x, t.y, d * 1.2, '#ff7a5a'); for (const a of g.allies) dot(a.x, a.y, d * .8, '#5ab4ff'); }
   for (const e of g.enemies) { const E = ENEMIES[e.type]; dot(e.x, e.y, E.boss || E.champ ? d * 1.9 : d, '#ff5a46'); }
+  for (const V of g.mates || []) if (V !== g && !V.hero.dead) dot(V.hero.x, V.hero.y, d * 1.6, '#4f8dff');
   if (!g.hero.dead) dot(g.hero.x, g.hero.y, d * 1.7, '#7fd4ff');
   c.save(); c.beginPath(); c.rect(M.x, M.y, M.w, M.h); c.clip(); // o quadro da câmera pode passar da borda do mapa
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.5; c.beginPath(); // área vista (um trapézio, por causa da perspectiva)
@@ -2546,7 +2742,7 @@ function draw() {
     h._inF = inF;
     if (inF && fdt && h.hp < SIM.heroStats(h).hp && Math.random() < fdt * 14) fx.push({ k: 'p', add: true, x: h.x + (Math.random() - .5) * 34, y: h.y - Math.random() * 20, vx: 0, vy: -70 - Math.random() * 60, col: '130,255,170', s: 2.6, life: .7, max: .7 });
   }
-  for (const z of g.foe ? [...g.zones, ...g.foe.zones] : g.zones) { // áreas das habilidades (no duelo, as do outro campeão também): anel no chão + efeito em laço
+  for (const z of SIM.viewsOf(g).flatMap(V => V.zones)) { // áreas das habilidades (no duelo, as do outro campeão também): anel no chão + efeito em laço
     const col = HERO_LOOK[z.hero].ring, a = Math.min(1, z.T / .4, (z.max - z.T) / .2 + .2), name = ABV[z.hero][z.slot];
     if (z.wall) {
       c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .35 * a; c.strokeStyle = `rgb(${col})`; c.lineWidth = z.wall.w * 2; c.lineCap = 'round';
@@ -2575,7 +2771,7 @@ function draw() {
     for (const a of g.allies) ents.push([a.y, a.x, () => { c.save(); c.strokeStyle = 'rgba(90,180,255,.8)'; c.lineWidth = 2; c.beginPath(); c.ellipse(a.x, a.y + 1, 13, 5.5, 0, 0, Math.PI * 2); c.stroke(); sprTint = 'ally'; drawEnemy(c, a); sprTint = null; c.restore(); }]);
     for (const t of g.etowers) ents.push([t.y, t.x, () => { c.save(); c.fillStyle = 'rgba(255,60,40,.28)'; c.beginPath(); c.ellipse(t.x, t.y + 4, 34, 14, 0, 0, Math.PI * 2); c.fill(); sprTint = 'foe'; drawTower(c, t.type, t.lvl, t.x, t.y, t.ang, time, t.spec || null, t); sprTint = null; c.restore(); }]);
   }
-  if (!g.hero.dead) ents.push([g.hero.y, g.hero.x, () => drawHero(c, g.hero, time)]);
+  for (const V of g.mates || [g]) if (!V.hero.dead) ents.push([V.hero.y, V.hero.x, () => drawHero(c, V.hero, time)]);
   ents.push([BASE.y, BASE.x, () => drawCore(c)]);
   if (bgNoDecor) { // árvores, pedras e ruínas em pé, só as que aparecem; ficam transparentes se alguém está atrás
     const vx0 = cam.x - 160, vx1 = cam.x + wcv.width / cam.z + 160, vy0 = cam.y - 10, vy1 = cam.y + wcv.height / cam.z + 260;
@@ -2598,7 +2794,7 @@ function draw() {
       const portal = co.x > W / 2, cx = portal ? SIM.MOUTH[0] : BASE.x, w = 120, x = cx - w / 2, y = portal ? SIM.MOUTH[1] - 150 : BASE.y - 165, f = Math.max(0, co.hp / co.maxHp);
       c.fillStyle = 'rgba(5,5,5,.88)'; c.fillRect(x - 2, y - 2, w + 4, 12); c.fillStyle = foe ? '#d83c2c' : '#3fa0e0'; c.fillRect(x, y, w * f, 8);
       c.font = '700 12px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(label, cx, y - 6); c.fillStyle = foe ? '#ffb4a4' : '#a8dcff'; c.fillText(label, cx, y - 6); });
-    if (g.duel) { coreBar(g.core, 'Seu Núcleo', false); coreBar(g.ecore, 'Núcleo de ' + (nickOf(pvp.foeP) || 'seu adversário'), true); }
+    if (g.duel) { coreBar(g.core, 'Seu Núcleo', false); coreBar(g.ecore, g.team ? 'Núcleo inimigo' : 'Núcleo de ' + (nickOf(pvp.foeP) || 'seu adversário'), true); }
     else coreBar(g.ecore, 'Núcleo do bot', true);
   }
   if (!g.hero.dead) for (const b of g.hero.buffs) { const h = g.hero; upright(c, h.x, h.y, () => vfxFrame(c, ABV[h.id][b.slot], h.x, h.y + 14, 130, Math.min(1, b.T / .5) * .85, 'bottom')); }
@@ -2609,11 +2805,12 @@ function draw() {
       c.fillStyle = `rgba(${col},.25)`; c.beginPath(); c.ellipse(x, y, r * k, r * .55 * k, 0, 0, Math.PI * 2); c.fill(); c.restore(); };
     const h = g.hero;
     if (!h.dead) for (const e of g.enemies) { const E = ENEMIES[e.type]; if (E.invader && e.hp > 0 && !e.flee && e.scd != null && e.scd < .8 && Math.hypot(h.x - e.x, h.y - e.y) < 260) warn(h.x, h.y, 110, 1 - e.scd / .8, true); }
-    for (const [list, foe] of [[g.pending, false], [g.foe ? g.foe.pending : [], true]]) for (const m of list) warn(m.x, m.y, m.A.r, Math.max(0, Math.min(1, 1 - (m.at - g.t) / (m.A.delay || 1))), foe);
+    for (const m of g.neutrals) for (const a of m.marks || []) warn(a.x, a.y, a.r, Math.max(0, Math.min(1, 1 - (a.at - g.t) / 1.3)), true); // pedaço de céu caindo
+    for (const [list, foe] of SIM.viewsOf(g).map(V => [V.pending, !!g.side && V.side !== g.side])) for (const m of list) warn(m.x, m.y, m.A.r, Math.max(0, Math.min(1, 1 - (m.at - g.t) / (m.A.delay || 1))), foe);
   }
   if (selected) { c.save(); c.translate(selected.x, selected.y); c.strokeStyle = '#f0d58c'; c.lineWidth = 2; poly(c, 8, 28, Math.PI / 8); c.stroke(); c.restore(); }
 
-  for (const s of g.foe ? [...g.shots, ...g.foe.shots] : g.shots) { // projéteis (no duelo, os do outro time também)
+  for (const s of SIM.viewsOf(g).flatMap(V => V.shots)) { // projéteis (no duelo, os do outro time também)
     c.save();
     if (s.k === 'cannon') { // bala em arco, com sombra no chão e rastro de fumaça
       const f = s.t / s.dur, gx = s.x0 + (s.tx - s.x0) * f, gy = s.y0 + 34 + (s.ty - s.y0 - 34) * f, x = gx, y = s.y0 + (s.ty - s.y0) * f - Math.sin(f * Math.PI) * (s.dur > 1 ? 130 : 75);
@@ -2741,6 +2938,12 @@ function draw() {
     ctx.font = '700 14px Cinzel, serif'; ctx.textAlign = 'left'; const t = `Bênção Rúnica · torres +25% de dano · ${Math.ceil(g.runeT)}s`, w = ctx.measureText(t).width;
     ctx.fillStyle = 'rgba(8,14,20,.75)'; ctx.fillRect(12, 12, w + 20, 28); ctx.strokeStyle = '#c8a45a'; ctx.strokeRect(12.5, 12.5, w + 19, 27); ctx.fillStyle = '#ffe9a0'; ctx.fillText(t, 22, 31);
   }
+  { // barra do deus, quando a câmera está perto do covil
+    const m = g.neutrals.find(m => ENEMIES[m.type].god); if (m && (Math.hypot(g.hero.x - m.x, g.hero.y - m.y) < 620 || m.aggro)) {
+      const E = ENEMIES[m.type], w = 420, x = 640 - w / 2, y = 122, f = Math.max(0, m.hp / m.maxHp); ctx.fillStyle = 'rgba(8,8,16,.82)'; ctx.fillRect(x - 6, y - 22, w + 12, 44); ctx.strokeStyle = `rgba(${E.god.col},.8)`; ctx.lineWidth = 1; ctx.strokeRect(x - 5.5, y - 21.5, w + 11, 43);
+      ctx.fillStyle = '#1b1420'; ctx.fillRect(x, y, w, 14); const hg = ctx.createLinearGradient(x, 0, x + w, 0); hg.addColorStop(0, `rgba(${E.god.col},.65)`); hg.addColorStop(1, `rgb(${E.god.col})`); ctx.fillStyle = hg; ctx.fillRect(x, y, w * f, 14);
+      ctx.font = '700 14px Cinzel, serif'; ctx.textAlign = 'left'; ctx.fillStyle = `rgb(${E.god.col})`; ctx.fillText(`${E.name}, ${E.god.title}`, x, y - 6); ctx.textAlign = 'right'; ctx.font = '600 12px Rubik, sans-serif'; ctx.fillStyle = '#e8e0ee'; ctx.fillText(`${Math.ceil(m.hp)} / ${Math.ceil(m.maxHp)}`, x + w, y - 6); }
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (showMini) drawMini();
   if (coreHit > 0) { const vg = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * .3, cv.width / 2, cv.height / 2, cv.width * .7); vg.addColorStop(0, 'rgba(200,40,30,0)'); vg.addColorStop(1, `rgba(200,40,30,${coreHit * .5})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); }
@@ -2774,11 +2977,17 @@ async function set3D(on, quiet) { // liga ou desliga o visual 3D; se o navegador
 function burst(x, y, col, n, sp, s = 2.5, gr = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'p', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - gr * .3, g: gr, col, s, life: .5, max: .5 }); } }
 function spark(x, y, col, n, sp, g = 0, w = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'spark', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, col, w, life: .35 + Math.random() * .2, max: .55 }); } }
 function smoke(x, y, n, r, col = '80,74,70', al = .4) { for (let i = 0; i < n; i++) fx.push({ k: 'smoke', x: x + (Math.random() - .5) * r, y: y - Math.random() * 14, r: 7, grow: 24, col, al, vy: -14 - Math.random() * 10, vx: (Math.random() - .5) * 14, life: .8 + Math.random() * .6, max: 1.4 }); }
-const findUnit = id => g.enemies.find(e => e.id === id) || g.neutrals.find(m => m.id === id);
+const findUnit = id => g.enemies.find(e => e.id === id) || g.neutrals.find(m => m.id === id) || g.mates?.find(V => V.hero.id === id)?.hero;
 const FOE_EV = new Set(['boom', 'lline', 'nova', 'zap', 'frost', 'hit', 'heal', 'ab', 'impact', 'slash', 'pop', 'trap', 'crit', 'revive', 'coreshot', 'build', 'upgrade', 'shot', 'hatk']);
 function drain() {
-  const foeEv = []; // no duelo: o que o outro time fez e aparece no mapa; ouro, nível e avisos dele ficam só na tela dele
-  if (g.foe) { for (const ev of g.foe.events) { if (!FOE_EV.has(ev.k)) continue; if (ev.k === 'hatk') { g.foe.hero._atk = 1; continue; } foeEv.push(ev.k === 'ab' ? { ...ev, foe: true, id: g.foe.hero.id } : ev); } g.foe.events.length = 0; }
+  const foeEv = []; // no duelo e no 3v3: o que os outros fizeram e aparece no mapa; ouro, nível e avisos deles ficam só na tela deles
+  for (const V of SIM.viewsOf(g)) if (V !== g) {
+    for (const ev of V.events) {
+      if (ev.k === 'herodown' && g.team) { const meu = V.side === g.side; fx.push({ k: 'text', txt: `${V._nick || SIM.HEROES[V.hero.id].name} caiu`, col: meu ? '#ff9a88' : '#9be890', x: ev.x, y: ev.y - 60, life: 1.8, max: 1.8, font: '700 15px Cinzel, serif' }); if (meu) fx.push({ k: 'corpse', type: V.hero.id, x: ev.x, y: ev.y + 6, fall: 0, fx: 1, size: HSIZE[V.hero.id], life: 1, max: 1 }); }
+      if (!FOE_EV.has(ev.k)) continue; if (ev.k === 'hatk') { V.hero._atk = 1; continue; } foeEv.push(ev.k === 'ab' ? { ...ev, foe: true, id: V.hero.id } : ev);
+    }
+    V.events.length = 0;
+  }
   for (const ev of foeEv.length ? [...g.events, ...foeEv] : g.events) {
     switch (ev.k) {
       case 'kill':
@@ -2797,11 +3006,20 @@ function drain() {
       case 'lline': fx.push({ k: 'beam', add: true, ...ev, col: '150,205,255', life: .35, max: .35 }); for (let i = 0; i < 8; i++) { const t = Math.random(); spark(ev.x0 + (ev.x1 - ev.x0) * t, ev.y0 + (ev.y1 - ev.y0) * t, '190,225,255', 2, 160); } sound.play('storm'); break;
       case 'nova': fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: ev.r, col: '170,230,255', fill: true, w: 3, life: .5, max: .5 }); for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, d = Math.random() * ev.r; fx.push({ k: 'p', add: true, x: ev.x + Math.cos(a) * d, y: ev.y + Math.sin(a) * d * .55 - 30, vx: 0, vy: 40, col: '230,245,255', s: 2.5, life: .7, max: .7 }); } sound.play('glacial'); break;
       case 'camp':
-        fx.push({ k: 'text', txt: ev.txt + (ev.gold ? ` · +${ev.gold} de ouro` : ''), col: '#c8f0a0', x: ev.x, y: ev.y - 60, life: 2.6, max: 2.6, font: '700 15px Cinzel, serif' });
+        if (!ev.god) fx.push({ k: 'text', txt: ev.txt + (ev.gold ? ` · +${ev.gold} de ouro` : ''), col: ev.god ? '#f0d0ff' : ev.sorte === 2 ? '#ffd76a' : '#c8f0a0', x: ev.x, y: ev.y - 60, life: 2.6, max: 2.6, font: '700 15px Cinzel, serif' });
         if (ev.buff) fx.push({ k: 'text', txt: 'Bênção Rúnica: torres +25% de dano', col: '#ffe9a0', x: ev.x, y: ev.y - 84, life: 2.6, max: 2.6, font: '700 15px Cinzel, serif' });
         burst(ev.x, ev.y - 20, ev.buff ? '255,225,140' : '170,230,120', 36, 170, 3); fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: 90, col: '200,240,150', w: 4, life: .8, max: .8 });
         for (let i = 0; i < 14; i++) fx.push({ k: 'p', add: true, x: g.hero.x + (Math.random() - .5) * 30, y: g.hero.y - Math.random() * 40, vx: 0, vy: -70 - Math.random() * 60, col: '190,255,150', s: 2.5, life: .9, max: .9 });
         sound.play('camp'); break;
+      case 'godsoon': { const E = ENEMIES[ev.type]; fx.push({ k: 'banner', txt: `${E.name} se aproxima`, sub: `Mitologia ${E.god.myth}. O covil desperta em ${ev.s} segundos.`, life: 4, max: 4 }); sound.play('wave'); break; }
+      case 'godspawn': { const E = ENEMIES[ev.type]; fx.push({ k: 'banner', txt: `${E.name}, ${E.god.title}`, sub: E.god.lore, warn: true, life: 3.6, max: 3.6 }, { k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: 240, col: E.god.col, fill: true, w: 7, life: 1.4, max: 1.4 }); burst(ev.x, ev.y - 60, E.god.col, 70, 260, 3.5); shake = Math.max(shake, .5); sound.play('r_brann'); infoSig = ''; break; }
+      case 'godpow': { const E = ENEMIES[ev.type], col = E.god.col, u = findUnit(ev.id); if (u) u._atk = 1;
+        if (ev.pts) for (const [x, y] of ev.pts) fx.push({ k: 'zap', add: true, gold: false, pts: [[x + 30, y - 330], [x, y]], life: .35, max: .35 }), spark(x, y - 12, col, 12, 200);
+        else if (ev.x1 != null) fx.push({ k: 'beam', add: true, x0: ev.x, y0: ev.y - 70, x1: ev.x1, y1: ev.y1 - 14, col, life: .35, max: .35 }), spark(ev.x1, ev.y1 - 14, col, 14, 220);
+        else if (ev.hit) { fx.push({ k: 'boom', add: true, x: ev.x, y: ev.y, r: ev.r, life: .5, max: .5 }); smoke(ev.x, ev.y, 6, ev.r); shake = Math.max(shake, .4); }
+        else fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: ev.r, col, fill: true, w: 5, life: .7, max: .7 });
+        sound.play(ev.pts ? 'storm' : ev.hit ? 'boom' : 'freeze'); break; }
+      case 'goddown': { const E = ENEMIES[ev.type]; fx.push({ k: 'banner', txt: ev.mine ? `${E.name} derrotado!` : `O outro time derrotou ${E.name}`, sub: ev.txt, warn: !ev.mine, life: 5.5, max: 5.5 }, { k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: 280, col: E.god.col, fill: true, w: 8, life: 1.6, max: 1.6 }); burst(ev.x, ev.y - 60, E.god.col, 90, 320, 4); shake = .8; hitStop = .12; sound.play('r_ilda'); infoSig = ''; break; }
       case 'zap': fx.push({ k: 'zap', add: true, gold: ev.gold, pts: ev.pts, life: .2, max: .2 }); for (const [x, y] of ev.pts.slice(1)) spark(x, y - 12, ev.gold ? '255,220,140' : '220,190,255', 3, 140); break;
       case 'frost':
         fx.push({ k: 'frost', add: true, ...ev, life: .18, max: .18 });
@@ -2938,7 +3156,14 @@ function statRows(type, S, N) {
   if (!D.air) h += `<dt>Voadores</dt><dd>não acerta</dd>`;
   return `<dl class="kv">${h}</dl>`;
 }
-function wavePreview() {
+function godInfo() { // como está o covil agora
+  const m = g.neutrals.find(m => ENEMIES[m.type].god);
+  if (m) { const E = ENEMIES[m.type]; return `<h3>Covil: ${E.name}</h3><p class="muted"><b>Mitologia ${E.god.myth}.</b> ${E.god.lore}</p><p class="muted"><b>Poder:</b> ${E.god.powTxt}</p><p class="muted"><b>Prêmio:</b> ${E.neutral.txt}.</p>`; }
+  const t = Math.max(0, Math.ceil(g.godAt - g.t)); return `<h3>Covil vazio</h3><p class="muted">Um deus desperta em ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${g.godNext ? ' (' + ENEMIES[g.godNext].name + ')' : ''}. Quem o derrubar ganha um poder permanente. Sozinho, só lá pelos 10 minutos.</p>`;
+}
+const wavePreview = () => wavePrev() + `<div id="covil">${godInfo()}</div>`;
+function wavePrev() {
+  if (g.team) return `<h3>3v3 · próxima: rodada ${g.wave + 1}</h3><p class="muted">Derrube um portão e depois o Núcleo inimigo. Você constrói e vende só as suas torres, na sua metade do mapa. Soldado abatido divide o ouro com o time, e o prêmio de um deus vale para os três.</p>`;
   if (g.duel) return `<h3>Próxima: rodada ${g.wave + 1}</h3><p class="muted">${3 + Math.floor((g.wave + 1) / 4)} soldados por rota saem de cada base, e os dois times ganham o mesmo ouro. Torres só na sua metade do mapa.</p><p class="muted">O Núcleo só pode ser atacado depois que cair um dos três portões do dono. A partir da rodada 8, o Guardião do centro fortalece os soldados de quem o derrubar.</p>`;
   if (g.wave >= g.maxWave) return '<h3>Últimas criaturas</h3><p class="muted">Não há mais rodadas. Segure o que resta.</p>';
   const n = g.wave + 1, agg = {};
@@ -2961,6 +3186,7 @@ function refresh(force) {
   if (sig === infoSig) {
     const d = $('#dealt'); if (d && t) d.textContent = `Vida ${Math.ceil(t.hp)}/${t.maxHp} · ${Math.round(t.dealt)} de dano · ${t.kills} abates`;
     const sb = $('#b-sell'); if (sb && t) sb.textContent = sellTxt(t);
+    const cv2 = $('#covil'); if (cv2) { const h = godInfo(); if (cv2.dataset.h !== h) { cv2.dataset.h = h; cv2.innerHTML = h; } }
     return;
   }
   infoSig = sig;
@@ -2993,13 +3219,13 @@ function refresh(force) {
   } else if (aiming) {
     { const A = SIM.HEROES[g.hero.id][aiming]; info.innerHTML = `<h3>${A.name}</h3><p>${A.desc(SIM.heroStats(g.hero)[aiming])}</p><p class="muted">Clique no mapa para lançar. Esc cancela.</p>`; }
   } else {
-    info.innerHTML = wavePreview() + (g.wave === 0 ? `<p class="muted">Clique numa plataforma de pedra e escolha uma torre. Colinas dão mais alcance e altares, mais dano. Clique num javali ou no cervo da mata para o seu campeão caçar.</p>` : '');
+    info.innerHTML = wavePreview() + (g.wave === 0 ? `<p class="muted">Clique numa plataforma de pedra e escolha uma torre. Colinas dão mais alcance e altares, mais dano. Clique num bicho da mata para o seu campeão caçar: o lugar e o bicho são sorteados, e os que brilham valem mais.</p>` : '');
   }
 }
 
 function hudUpdate() {
   const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
-  set('#s-lives', g.lives); set('#s-gold', g.gold); set('#s-wave', g.mode === 'classico' ? `${g.wave}/${g.maxWave}` : g.wave);
+  set('#s-lives', `${g.lives}/${g.maxLives}`); set('#s-gold', g.gold); set('#s-wave', g.mode === 'classico' ? `${g.wave}/${g.maxWave}` : g.wave);
   $('#s-core').style.width = (g.lives / g.maxLives * 100) + '%';
   const bw = $('#b-wave'), bonus = SIM.earlyBonus(g), done = g.wave >= g.maxWave || g.state === 'won' || g.state === 'lost';
   const label = done ? 'Última rodada' : g.wave === 0 ? `Rodada 1 em ${Math.ceil(g.countdown)}s · começar já` : `Rodada ${g.wave + 1} em ${Math.ceil(g.countdown)}s · +${bonus}`;
@@ -3137,7 +3363,7 @@ function openTalent() {
   modal.innerHTML = `<div class="card" role="dialog" aria-label="Escolher talento"><h2>Talento do nível ${(tier + 1) * 3}</h2>
     <p class="sub">${D.name} escolhe um aprimoramento permanente. Cada talento é de um deus: com 3 do mesmo deus vem o Favor; com os 6, a Bênção completa.</p>
     <div class="talents">${SIM.TALENTS[tier].map(T => { const G = SIM.GODS[T.god], n = SIM.godCount(h)[T.god], nx = n + 1 >= 6 ? G.full : n + 1 >= 3 && n < 3 ? G.favor : null;
-      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><i class="god" style="color:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
+      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><img class="talimg" src="arte/talentos/${T.id}.jpg" alt="" onerror="this.remove()"><i class="god" style="color:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
     <div class="row"><button id="m-close">Escolher depois <kbd>Esc</kbd></button></div></div>`;
   modal.hidden = false;
   modal.querySelectorAll('[data-tal]').forEach(b => b.onclick = () => { SIM.pickTalent(g, b.dataset.tal); drain(); if (!duel.on && SIM.talentPending(g.hero)) openTalent(); else closeModal(); }); // no duelo o talento vale no turno seguinte
@@ -3152,10 +3378,11 @@ function heroExtras() { // inventário, talentos escolhidos e bônus das caçada
   $('#inv').innerHTML = [...Array(SIM.ITEM_SLOTS)].map((_, i) => `<button class="slot" title="${h.items[i] ? SIM.ITEMS[h.items[i]].name + ': ' + SIM.ITEMS[h.items[i]].desc : 'Espaço vazio · abrir a loja'}" aria-label="${h.items[i] ? SIM.ITEMS[h.items[i]].name : 'Espaço vazio'}">${h.items[i] ? itemImg(h.items[i]) : ''}</button>`).join('');
   $('#inv').querySelectorAll('.slot').forEach(b => b.onclick = openShop);
   const tal = h.talents.map(id => { const T = SIM.TALENT_BY_ID[id]; return typeof T.name === 'function' ? T.name(D) : T.name; });
-  const hunts = Object.values(ENEMIES).filter(E => E.neutral).map(E => [E, h.perks.filter(p => p === E.neutral.perk).length]).filter(([, n]) => n).map(([E, n]) => `${E.name.split(' ')[0]} ×${n} (${E.neutral.txt})`);
+  const tiro = (lista) => lista.map(E => [E, h.perks.filter(p => p === E.neutral.perk).length]).filter(([, n]) => n), deuses = tiro(SIM.GOD_IDS.map(k => ENEMIES[k])).map(([E, n]) => `${n > 1 ? n + '× ' : ''}${E.neutral.txt}`);
+  const hunts = Object.values(ENEMIES).filter(E => E.neutral && !E.god).map(E => [E, h.perks.filter(p => p === E.neutral.perk).length]).filter(([, n]) => n).map(([E, n]) => `${E.name.split(' ')[0]} ×${n} (${E.neutral.txt})`);
   const S = SIM.heroStats(h), ac = Math.round(100 / (S.q.cd / D.q.cd) - 100), stat = [S.defBase >= 1 ? `Defesa ${Math.round(S.defBase)} (−${Math.round((1 - SIM.defCut(S.defBase)) * 100)}% de dano)` : '', ac >= 1 ? `Aceleração ${ac} (recarga −${Math.round((1 - S.q.cd / D.q.cd) * 100)}%)` : ''].filter(Boolean).join(' · ');
   const fav = SIM.godCount(h).flatMap((n, i) => n >= 6 ? [SIM.GODS[i].full.name] : n >= 3 ? [SIM.GODS[i].favor.name] : []);
-  $('#perks').innerHTML = [stat ? `<b>Atributos:</b> ${stat}` : '', tal.length ? `<b>Talentos:</b> ${tal.join(', ')}` : '', fav.length ? `<b>Patronos:</b> ${fav.join(', ')}` : '', hunts.length ? `<b>Caçadas:</b> ${hunts.join(' · ')}` : ''].filter(Boolean).join('<br>');
+  $('#perks').innerHTML = [stat ? `<b>Atributos:</b> ${stat}` : '', tal.length ? `<span class="talrow">${h.talents.map((id, i) => `<img src="arte/talentos/${id}.jpg" alt="" title="${tal[i]}: ${SIM.TALENT_BY_ID[id].desc(D)}">`).join('')}</span><b>Talentos:</b> ${tal.join(', ')}` : '', deuses.length ? `<b>Deuses:</b> ${deuses.join(' · ')}` : '', fav.length ? `<b>Patronos:</b> ${fav.join(', ')}` : '', hunts.length ? `<b>Caçadas:</b> ${hunts.join(' · ')}` : ''].filter(Boolean).join('<br>');
 }
 
 function useAbility(k, fromKey) { // habilidade com alvo: entra no modo de mira (ou lança no mouse, com a mira rápida); sem alvo: lança na hora
@@ -3243,13 +3470,16 @@ addEventListener('blur', () => held.clear());
 const ovSync = () => document.body.classList.toggle('ov', !overlay.hidden); ovSync();
 new MutationObserver(ovSync).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
 function showOverlay(html) { overlay.innerHTML = `<div class="card">${html}</div>`; overlay.hidden = false; overlay.querySelector('button.primary')?.focus(); }
-function newRun(mode = 'classico') {
+const semente = () => Math.floor(Math.random() * 2147483647);
+function newRun(mode = 'classico', mapa = 'normal') {
+  useMap(mapa); if (!duel.on) document.body.classList.remove('duel');
   $('#packs').hidden = false; if (!pvp.active) $('#pvpbar').hidden = true;
-  g = SIM.newGame(heroId, mode); selected = null; selSock = null; buildType = null; aiming = false; fx = []; speed = 1; paused = false; invSig = ''; modal.hidden = true;
+  g = SIM.newGame(heroId, mode, semente()); selected = null; selSock = null; buildType = null; aiming = false; fx = []; speed = 1; paused = false; invSig = ''; modal.hidden = true;
   $('#b-speed').textContent = 'Velocidade 1×'; $('#b-pause').textContent = 'Pausar'; $('#b-pause').setAttribute('aria-pressed', 'false');
   overlay.hidden = true; refresh(true); if (R3) centerOn(g.hero.x + 220, g.hero.y - 140); else centerOn(800, 860); // no 3D a vista é mais fechada: começa no campeão
 }
 function endGame() {
+  if (g.team) return t3End();
   if (duel.on) return pvpEnd(g.state === 'won', g.state === 'won' ? `O Núcleo de ${esc(nickOf(pvp.foeP)) || 'seu adversário'} caiu.` : 'Seu Núcleo caiu.');
   if (pvp.active) return pvpEnd(false, 'Seu Núcleo caiu.');
   if (g.arena) { const won = g.state === 'won', m = Math.floor(g.t / 60);
@@ -3274,7 +3504,7 @@ function showSelect() { // tela de escolha do campeão
   const best = store.get('best', 0), wins = store.get('classicWins', 0);
   showOverlay(`<img class="emb-big" src="arte/emblema.png" alt=""><h2>MOBA Defender</h2><p class="sub2">Arena das Três Rotas</p><div class="rule"></div><p>Três rotas e uma horda. Escolha seu campeão, erga torres e segure o Núcleo: no <b>Clássico</b>, até a rodada 40; no <b>Survival</b>, pelo maior número de rodadas que conseguir. Ou desafie alguém online.</p>
     <div class="picks">${SIM.HERO_IDS.map(id => { const D = SIM.HEROES[id]; return `<button class="pick" data-hero="${id}" aria-pressed="${id === heroId}"><canvas width="144" height="144"></canvas><span class="pn">${D.name}</span><span class="tag role role-${D.role.toLowerCase()}"><img src="arte/funcao_${ROLE_IC[D.role.toLowerCase()]}.png" alt="">${D.role}</span><span class="pb">${D.blurb}</span><span class="pa"><b>Q</b> ${D.q.name} · <b>W</b> ${D.w.name} · <b>R</b> ${D.r.name}</span></button>`; }).join('')}</div>
-    <div class="row"><button class="primary" id="o-start" title="40 rodadas, com fim">Clássico · 40 rodadas</button><button class="primary" id="o-survival" title="Ondas sem fim; o campeão, o ouro, o Núcleo e as torres continuam crescendo">Survival · sem fim</button><button id="o-online" class="pvpbtn">Arena contra bot ou online</button></div>${wins || best ? `<p class="note">${[wins ? `Vitórias no Clássico: ${wins}` : '', best ? `Recorde no Survival: ${best} ${best === 1 ? 'rodada' : 'rodadas'}` : ''].filter(Boolean).join(' · ')}</p>` : ''}`);
+    <div class="row"><button class="primary" id="o-start" title="40 rodadas, com fim">Clássico · 40 rodadas</button><button class="primary" id="o-survival" title="Ondas sem fim; o campeão, o ouro, o Núcleo e as torres continuam crescendo">Survival · sem fim</button><button id="o-3v3" class="pvpbtn" title="Mapa grande, três contra três: com bots ou com até 6 amigos">3v3 · mapa grande</button><button id="o-online" class="pvpbtn">Arena contra bot ou online</button></div>${wins || best ? `<p class="note">${[wins ? `Vitórias no Clássico: ${wins}` : '', best ? `Recorde no Survival: ${best} ${best === 1 ? 'rodada' : 'rodadas'}` : ''].filter(Boolean).join(' · ')}</p>` : ''}`);
   overlay.querySelectorAll('.pick').forEach(b => {
     portrait(b.querySelector('canvas').getContext('2d'), b.dataset.hero, 144);
     b.onclick = () => { heroId = b.dataset.hero; store.set('hero', heroId); overlay.querySelectorAll('.pick').forEach(o => o.setAttribute('aria-pressed', String(o === b))); };
@@ -3282,8 +3512,9 @@ function showSelect() { // tela de escolha do campeão
   $('#o-start').onclick = () => { sound.wake(); newRun('classico'); };
   $('#o-survival').onclick = () => { sound.wake(); newRun('survival'); };
   $('#o-online').onclick = () => { sound.wake(); pvpRender(); $('#d-pvp').showModal(); };
+  $('#o-3v3').onclick = () => { sound.wake(); t3Show(); };
 }
-artReady.then(showSelect); // 3D é o padrão no computador; no celular, só se a pessoa ligar
+artReady.then(() => { showSelect(); const c = new URLSearchParams(location.search).get('sala3'); if (c) t3Join(c); }); // 3D é o padrão no computador; no celular, só se a pessoa ligar
 
 
 /* ---------- online: os dois defendem e mandam tropas um para o outro (presença do claude.ai, sem servidor próprio) ---------- */
@@ -3438,7 +3669,7 @@ function arenaTick() { // faixa de cima na arena: campeão e Núcleo do bot
   $('#foe-core').style.width = (c.hp / c.maxHp * 100) + '%'; $('#foe-txt').textContent = `Núcleo ${Math.ceil(c.hp / c.maxHp * 100)}% · torres ${g.etowers.length} · seus soldados ${g.allies.length}`;
 }
 function pvpTick() {
-  arenaTick();
+  arenaTick(); if (g.team) return teamBar();
   if (pvp.starting) { const left = Math.ceil((pvp.starting - performance.now()) / 1000), el = $('#pvp-cd'); if (el) el.textContent = left > 0 ? `Contra ${nickOf(pvp.foeP) || 'o adversário'}. Começa em ${left}…` : 'Já!'; if (left <= 0) pvpStart(); return; }
   if (!pvp.active) return;
   if (duel.on || duel.wait) { if (duel.on) duelBar(); return; }
@@ -3456,14 +3687,14 @@ function pvpEnd(won, why) {
   $('#o-again').onclick = () => showSelect();
 }
 function pvpLeave() {
-  duelStop(); $('#net').hidden = true;
+  duelStop(); t3Close(); $('#net').hidden = true;
   pvp.match?.leave().catch(() => {}); Object.assign(pvp, { match: null, bot: null, active: false, starting: 0, chal: null, okTo: null, foe: null, foeP: {} });
   $('#pvpbar').hidden = true; $('#b-speed').disabled = $('#b-pause').disabled = false; pvpPresence();
 }
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v60'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v61'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -3631,14 +3862,14 @@ function duelGo() { // só quem criou a sala: mede a demora da ligação, escolh
   const b = duel.foeHero || pvp.foeP.hero;
   if (!duel.host || !duel.wait || duel.on || !SIM.HERO_IDS.includes(b)) return;
   if (performance.now() - duel.t0 < 1500) return; // junta alguns pings antes de escolher a folga
-  const go = { d: Math.max(2, Math.min(12, Math.ceil((duel.rtt === Infinity ? 400 : duel.rtt) / 2 / (TICK * TPT * 1000)) + 1)), a: heroId, b };
+  const go = { d: Math.max(2, Math.min(12, Math.ceil((duel.rtt === Infinity ? 400 : duel.rtt) / 2 / (TICK * TPT * 1000)) + 1)), a: heroId, b, s: semente() };
   duel.goMsg = go; duelSend({ go }); duelBegin(go);
 }
 function duelBegin(go) {
   if (duel.on || !go || !SIM.HERO_IDS.includes(go.a) || !SIM.HERO_IDS.includes(go.b)) return;
   duel.on = true; duel.wait = false; duel.delay = Math.max(2, Math.min(12, go.d | 0));
   for (const k of DUEL_CMDS) { SIM0[k] = SIM0[k] || SIM[k]; SIM[k] = (g2, ...a) => g2 === g && duel.on ? duelCmd(k, a) : SIM0[k](g2, ...a); }
-  newRun(); duel.M = SIM.newDuel(go.a, go.b); g = duel.host ? duel.M.b : duel.M.r; // a partida é uma só; cada um joga com o seu time
+  newRun(); duel.M = SIM.newDuel(go.a, go.b, Number.isInteger(go.s) ? go.s : 1); g = duel.host ? duel.M.b : duel.M.r; // a partida é uma só; cada um joga com o seu time
   speed = 1; $('#pvpbar').hidden = false; $('#packs').hidden = true; $('#b-speed').disabled = $('#b-pause').disabled = true;
   document.body.classList.add('duel'); $('#h-pas').dataset.h = ''; invSig = '';
   centerOn(g.hero.x + (duel.host ? 220 : -220), g.hero.y + (duel.host ? -140 : 140));
@@ -3661,9 +3892,10 @@ function duelCmd(k, a) { // um comando meu: entra na fila e só vale daqui a alg
   return true;
 }
 function duelExec(c, V) { // roda um comando de um time, no ponto de vista dele; o que vem do outro computador é dado conferido, não ordem
-  if (!Array.isArray(c)) return; const [k, a, b, d] = c, num = v => typeof v === 'number' && isFinite(v), tw = () => V.towers.find(t => t.id === a);
+  if (!Array.isArray(c) || !V) return; const [k, a, b, d] = c, num = v => typeof v === 'number' && isFinite(v), tw = () => V.towers.find(t => t.id === a);
   try {
-    if (k === 'place') { if (num(a) && typeof b === 'string' && Object.hasOwn(SIM.TOWERS, b)) SIM0.place(V, a, b); }
+    if (k === 'bot') V.bot = true; // quem saiu da partida vira bot
+    else if (k === 'place') { if (num(a) && typeof b === 'string' && Object.hasOwn(SIM.TOWERS, b)) SIM0.place(V, a, b); }
     else if (k === 'upgrade') { const t = tw(); if (t) SIM0.upgrade(V, t, b === 'a' || b === 'b' ? b : undefined); }
     else if (k === 'sell') { const t = tw(); if (t) SIM0.sell(V, t); }
     else if (k === 'mode') { const t = tw(); if (t && typeof b === 'string' && Object.hasOwn(MODES, b)) t.mode = b; }
@@ -3672,7 +3904,7 @@ function duelExec(c, V) { // roda um comando de um time, no ponto de vista dele;
     else if (k === 'orderAt' || k === 'attackMove') { if (num(a) && num(b)) SIM0[k](V, a, b, k === 'orderAt' && (num(d) || (typeof d === 'string' && d.length < 20)) ? d : undefined); }
   } catch (err) { console.warn('comando recusado', k, err); }
 }
-function duelStep(dt) { // anda a partida em passos fixos; cada turno só roda quando os comandos do outro para ele já chegaram
+function duelStep(dt) { if (duel.t3) return t3Step(dt); // anda a partida em passos fixos; cada turno só roda quando os comandos do outro para ele já chegaram
   duel.acc = Math.min(duel.acc + dt, 0.3);
   for (let n = 0; n < 6 && duel.acc >= TICK; n++) {
     if (duel.tick % TPT === 0) {
@@ -3714,7 +3946,7 @@ function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
   }
 }
 function duelHash(T) { // retrato barato da partida neste turno (dos dois times), para saber se os dois computadores seguem iguais
-  const M = duel.M; let v = M.t * 30 + M.wave * 7;
+  const M = duel.M; let v = M.t * 30 + M.wave * 7 + M.seed % 997;
   for (const V of M.views) { const h = V.hero; v += V.gold * 7 + V.core.hp * 3 + V.allies.length * 29 + V.towers.length * 53 + h.x + h.y * 3 + h.hp * 5 + h.lvl * 101; for (const a of V.allies) v += a.x * 2 + a.y + a.hp; }
   duel.hash[T] = Math.round(v) % 1000003; duel.hashOut = [T, duel.hash[T]]; delete duel.hash[T - 400]; delete duel.foeHash[T - 400]; duelCompare(T);
 }
@@ -3733,6 +3965,199 @@ function duelBar() { // faixa de cima: como está o outro time, e o ping da liga
   $('#foe-core').style.width = pct + '%'; put('#foe-txt', `Núcleo ${pct}% · torres ${F.towers.length} · rodada ${g.wave + 1} em ${Math.max(0, Math.ceil(g.countdown))}s${wait}`);
 }
 
+/* ---------- 3v3 no mapa grande: sozinho com bots, ou com até 6 pessoas por código de sala.
+   Quem cria a sala manda o relógio: junta os comandos de todos em turnos e distribui; cada aparelho roda a MESMA partida. Lugar vazio é bot.
+   O servidor de salas junta só duas pessoas por código, então a sala 3v3 usa cinco códigos seguidos (CODIGO1 a CODIGO5), um por convidado, no servidor de salas e também na reserva pública. ---------- */
+const t3 = { st: '', code: '', host: false, links: [], seats: null, me: -1, turns: [], got: -1, seq: 0, out: [], T: -1, lastAck: 0, ping: null };
+const t3Seats = () => [...Array(6)].map(() => ({ nick: '', hero: null, who: null })); // who: 'h' (quem criou), o número da ligação, ou null (bot)
+const t3Nick = () => (pvp.nick || 'Jogador').slice(0, 20);
+const t3Free = (seats, i) => SIM.HERO_IDS.filter(id => !seats.some((o, k) => k !== i && o.hero === id));
+async function elo(code, host, on) { // ligação entre duas pessoas: servidor de salas (ou a reserva pública) para apresentar, e ligação direta quando a rede deixa
+  const me = (host ? 'h' : 'g') + Math.random().toString(36).slice(2, 8); let cli = null, foe = null, pc = null, dc = null, fast = null, dead = false, timer = 0, r = { erro: 'rede' };
+  if (on.via === 'publico') r = await salaMqtt(code, host, me); else if (SALA_URL) r = await salaWs(code, host, me);
+  if (!r.cli) return { erro: r.erro }; cli = r.cli; let gone = false; /* gone: o servidor já avisou que a outra ponta saiu (ou caiu), só a ligação direta segura */
+  const pub = (m, para = foe) => { try { cli.publish(JSON.stringify({ ...m, de: me, para })); } catch {} };
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+  const pronto = c => new Promise(f => { if (c.iceGatheringState === 'complete') return f(); const t = setTimeout(f, 3000); c.addEventListener('icegatheringstatechange', () => { if (c.iceGatheringState === 'complete') { clearTimeout(t); f(); } }); });
+  const usa = (ch, dono) => { const lig = ch.label === 'turnos'; ch.onopen = () => { if (dono !== pc) return; if (lig) fast = ch; else dc = ch; }; ch.onclose = () => { if (fast === ch) fast = null; if (dc === ch) { dc = null; if (gone) perde(true); } }; ch.onmessage = e => { if (dono !== pc) return; let d; try { d = JSON.parse(e.data); } catch { return; } on.data?.(d, link); }; };
+  const direto = async () => { try { const c = pc = new RTCPeerConnection(ICE); usa(c.createDataChannel('jogo'), c); usa(c.createDataChannel('turnos', { ordered: false, maxRetransmits: 0 }), c); await c.setLocalDescription(await c.createOffer()); await pronto(c); if (c === pc) pub({ sig: { offer: c.localDescription.sdp } }); } catch {} };
+  const sinal = async g2 => { try {
+    if (!host && typeof g2.offer === 'string') { pc?.close(); const c = pc = new RTCPeerConnection(ICE); c.ondatachannel = e => usa(e.channel, c); await c.setRemoteDescription({ type: 'offer', sdp: g2.offer }); await c.setLocalDescription(await c.createAnswer()); await pronto(c); if (c === pc) pub({ sig: { answer: c.localDescription.sdp } }); }
+    else if (host && typeof g2.answer === 'string' && pc && !pc.currentRemoteDescription) await pc.setRemoteDescription({ type: 'answer', sdp: g2.answer });
+  } catch {} };
+  const solta = () => { const c = pc; pc = dc = fast = null; try { c?.close(); } catch {} };
+  const perde = caiu => { if (dead || (!foe && host)) return; foe = null; gone = false; solta(); on.lost?.(link, caiu); };
+  const send = d => { if (!foe || dead) return; if (dc?.readyState === 'open') { try { dc.send(JSON.stringify(d)); return; } catch {} } pub({ d }); };
+  const link = { send, fast: d => { if (fast?.readyState === 'open') { try { fast.send(JSON.stringify(d)); return; } catch {} } send(d); }, get up() { return !!foe; }, get direct() { return dc?.readyState === 'open'; }, kind: cli.kind,
+    close() { pub({ bye: 1 }); dead = true; clearInterval(timer); solta(); try { cli.end(); } catch {} } };
+  const caiu = async () => { // a conexão com o servidor de salas caiu (a reserva pública se religa sozinha)
+    if (dead || cli.kind !== 'servidor') return; if (dc) gone = true; else perde(true);
+    while (host && !dead && !cli.connected) { await new Promise(f => setTimeout(f, 2000)); if (dead) return; const n = await salaWs(code, true, me); if (dead) return n.cli?.end(); if (n.cli) { cli = n.cli; ouve(); } } // quem criou volta para o mesmo código
+  };
+  const ouve = () => { cli.on('close', caiu); cli.on('message', recado); }; let recado;
+  return new Promise(ok => {
+    const fim = setTimeout(() => { if (!foe && !host) { link.close(); ok({ erro: cli.kind === 'servidor' ? 'mudo' : 'semsala' }); } }, cli.kind === 'servidor' ? 20000 : 12000);
+    recado = raw => { // o que chega é dado de outra pessoa: só estado, nunca ordem
+      let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m.de !== 'string' || dead) return;
+      if (host && m.oi) { if (foe && foe !== m.de) return pub({ cheia: 1 }, m.de); const novo = !foe; foe = m.de; gone = false; pub({ ola: 1 }); if (novo) { on.open?.(link); direto(); } return; }
+      if (!host && !foe) { if (m.para !== me) return; if (m.cheia) { clearTimeout(fim); link.close(); return ok({ erro: 'cheia' }); } if (m.ola) { foe = m.de; clearTimeout(fim); clearInterval(timer); ok({ link }); } return; }
+      if (m.de !== foe) return;
+      if (m.bye) { if (!dc) return perde(false); gone = true; return; } /* com ligação direta aberta pode ser só a conexão com o servidor: quem saiu mesmo fecha também a direta */
+      if (m.para !== me) return; if (m.sig && typeof m.sig === 'object') return sinal(m.sig); if ('d' in m) on.data?.(m.d, link);
+    }; ouve();
+    if (host) ok({ link }); else { pub({ oi: 1 }, null); timer = setInterval(() => { if (!foe) pub({ oi: 1 }, null); }, 1500); }
+  });
+}
+function t3Close() { const ls = t3.links; t3.links = []; t3.vez = (t3.vez || 0) + 1; for (const l of ls) l?.close(); Object.assign(t3, { links: [], seats: null, me: -1, code: '', st: '', host: false, turns: [], got: -1, seq: 0, out: [], T: -1, ping: null }); }
+function t3Show() { t3Render(); }
+function t3Render() {
+  if (duel.on || (g.team && overlay.hidden)) return;
+  const meu = t3.seats?.[t3.me], sel = (v, livres, attr) => `<select ${attr} aria-label="Campeão">${SIM.HERO_IDS.map(id => `<option value="${id}" ${id === v ? 'selected' : ''} ${livres.includes(id) || id === v ? '' : 'disabled'}>${SIM.HEROES[id].name} · ${SIM.HEROES[id].role}</option>`).join('')}</select>`;
+  const lado = (ini, cls, nome) => `<div class="${cls}"><h4>${nome}</h4><ul>${[0, 1, 2].map(k => { const i = ini + k, o = t3.seats[i], vazio = o.who == null; return `<li class="${i === t3.me ? 'eu' : ''}"><span>${vazio ? '<small>Bot</small>' : `<b>${esc(o.nick)}</b>${i === t3.me ? ' (você)' : ''} <small>${esc(heroName(o.hero))}</small>`}</span>${vazio ? `<button data-seat="${i}">Sentar aqui</button>` : ''}</li>`; }).join('')}</ul></div>`;
+  const url = location.origin + location.pathname + '?sala3=' + t3.code;
+  showOverlay(`<h2>3v3 · mapa grande</h2><div class="rule"></div>` + (t3.seats ? `
+    <p>Código da sala: <b class="salacode">${esc(t3.code)}</b></p>${t3.host ? `<p><button id="t3-copy">Copiar o link para os amigos</button></p>` : ''}
+    <div class="t3">${lado(0, 'az', 'Time azul')}${lado(3, 'vm', 'Time vermelho')}</div>
+    <div class="t3box"><h4>Seu campeão</h4>${sel(meu?.hero, t3Free(t3.seats, t3.me), 'id="t3-hero"')}</div>
+    <p class="note">${t3.host ? 'Lugar vazio vira bot. Quando todos estiverem aqui, aperte Começar. Não feche esta aba durante a partida: é ela que liga todo mundo.' : 'Esperando quem criou a sala começar.'}</p>
+    <div class="row">${t3.host ? '<button class="primary" id="t3-go">Começar</button>' : ''}<button id="t3-sair">Sair da sala</button></div>`
+  : `<p>Três contra três, com o covil dos deuses no centro e uma selva maior. Derrube um portão e depois o Núcleo inimigo.</p>
+    <div class="t3box"><h4>Sozinho, com 5 bots</h4>${sel(heroId, SIM.HERO_IDS, 'id="t3-solo-hero"')} <button class="primary" id="t3-solo">Jogar agora</button></div>
+    <div class="t3box"><h4>Com amigos (até 6 pessoas)</h4><div class="nickrow"><label for="t3-nick">Seu nome</label><input id="t3-nick" maxlength="20" value="${esc(pvp.nick)}" placeholder="Como os outros vão te ver"></div>
+      <div class="salarow"><button class="primary" id="t3-new">Criar sala</button><input id="t3-code" maxlength="8" placeholder="Código" autocomplete="off" aria-label="Código da sala"><button id="t3-join">Entrar</button></div>
+      <p class="note">Quem cria recebe um link para mandar aos amigos. Se faltar gente, os bots completam. Versão ${VERSAO}.</p>${t3.st ? `<p><b>${esc(t3.st)}</b></p>` : ''}</div>
+    <div class="row"><button id="t3-volta">Voltar</button></div>`));
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on('#t3-solo', () => { heroId = $('#t3-solo-hero').value; store.set('hero', heroId); t3Solo(); }); on('#t3-volta', () => showSelect());
+  const nk = $('#t3-nick'); if (nk) nk.oninput = () => { pvp.nick = nk.value.trim().slice(0, 20); store.set('nick', pvp.nick); };
+  on('#t3-new', t3New); on('#t3-join', () => t3Join($('#t3-code').value)); on('#t3-sair', () => { t3Close(); t3Render(); }); on('#t3-go', t3Go);
+  on('#t3-copy', () => { const b = $('#t3-copy'); (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => { b.textContent = 'Link copiado!'; }, () => { b.textContent = url; }); });
+  const sh = $('#t3-hero'); if (sh) sh.onchange = () => { heroId = sh.value; store.set('hero', heroId); if (t3.host) { t3.seats[t3.me].hero = heroId; t3Lobby(); } else t3.links[0].send({ hero: heroId }); };
+  overlay.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => { const i = +b.dataset.seat; if (t3.host) t3Sit('h', i); else t3.links[0].send({ seat: i }); });
+}
+function t3Solo() { t3Close(); const seats = t3Seats(); seats[1] = { nick: '', hero: heroId, who: 'h' }; t3Start(t3Fill(seats), semente(), 1, false); }
+function t3Fill(seats) { // lugares vazios viram bots com campeões que ninguém escolheu; campeão repetido é trocado
+  const out = seats.map(o => ({ ...o })), usado = new Set(); for (const o of out) if (o.who != null) { if (!SIM.HERO_IDS.includes(o.hero) || usado.has(o.hero)) o.hero = null; else usado.add(o.hero); }
+  const livres = SIM.HERO_IDS.filter(id => !usado.has(id)).map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  return out.map(o => ({ nick: o.who == null ? '' : o.nick, hero: o.hero && o.who != null ? o.hero : livres.pop(), bot: o.who == null }));
+}
+function t3Start(seats, seed, me, online) {
+  newRun('3v3', 'grande'); duel.M = SIM.newTeam(seats, seed); duel.M.views.forEach((V, i) => { V._nick = seats[i].bot ? '' : seats[i].nick; }); g = duel.M.views[me];
+  overlay.hidden = true; modal.hidden = true; speed = 1; $('#pvpbar').hidden = false; $('#packs').hidden = true; document.body.classList.add('duel'); $('#h-pas').dataset.h = ''; invSig = ''; infoSig = '';
+  if (online) { $('#b-speed').disabled = $('#b-pause').disabled = true; }
+  centerOn(g.hero.x + (g.side === 'b' ? 200 : -200), g.hero.y + (g.side === 'b' ? -130 : 130));
+  fx.push({ k: 'banner', txt: 'Três contra três', sub: `${g.mates.filter(V => V !== g).map(V => V._nick || SIM.HEROES[V.hero.id].name).join(' e ')} jogam com você. Na sua tela, o seu time aparece em azul.`, life: 5, max: 5 });
+  refresh(true);
+}
+async function t3New() { // cria a sala: cinco ligações esperando, uma por convidado
+  t3Close(); t3.st = 'Criando a sala…'; t3Render(); let code = salaCode(); const vez = t3.vez;
+  const hosp = { data: t3HostData, open: () => {}, lost: t3Lost };
+  let r, vias; for (let rodada = 0; rodada < 3; rodada++) { // a internet pode ter piscado: três rodadas antes de desistir
+    if (rodada) { t3.st = 'Ainda criando a sala…'; t3Render(); await new Promise(f => setTimeout(f, 2000)); if (t3.vez !== vez) return; }
+    for (let n = 0; n < 4; n++) { r = await elo(code + '1', true, { ...hosp, via: 'servidor' }); if (r.erro !== 'ocupada') break; code = salaCode(); }
+    vias = r.link ? ['servidor', 'publico'] : ['publico']; if (!r.link) r = await elo(code + '1', true, { ...hosp, via: 'publico' });
+    if (t3.vez !== vez) return r.link?.close(); if (r.link) break;
+  }
+  if (!r.link) { t3.st = SALA_ERR.rede; return t3Render(); }
+  t3.links = [r.link]; t3.host = true; t3.code = code; t3.st = ''; t3.seats = t3Seats(); t3.me = 1; t3.seats[1] = { nick: t3Nick(), hero: heroId, who: 'h' }; t3Render();
+  for (const via of vias) for (const n of [1, 2, 3, 4, 5]) { if (n === 1 && via === vias[0]) continue; const q = await elo(code + n, true, { ...hosp, via }); if (t3.vez !== vez) return q.link?.close(); if (q.link) t3.links.push(q.link); } // na reserva também: um amigo pode não alcançar o servidor de salas
+}
+async function t3Join(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (code.length < 5) { t3.st = 'O código tem 5 letras ou números.'; return t3Render(); }
+  t3Close(); t3.st = 'Entrando na sala…'; t3Render(); const vez = t3.vez, visto = new Set();
+  const on = { data: t3GuestData, lost: (l, caiu) => { if (t3.links[0] !== l) return; const txt = caiu ? 'A ligação com quem criou a sala caiu.' : 'Quem criou a sala saiu.'; if (duel.on) { pvpEnd(null, txt); return; } t3Close(); t3.st = txt + (caiu ? ' Entre de novo com o mesmo código: ' + code + '.' : ''); t3Render(); } };
+  for (let rodada = 0; rodada < 3; rodada++) { // quem criou pode estar se religando: três rodadas antes de desistir
+    if (rodada) { t3.st = 'Ainda procurando a sala…'; t3Render(); await new Promise(f => setTimeout(f, 3000)); if (t3.vez !== vez) return; }
+    for (const via of ['servidor', 'publico']) for (const n of [1, 2, 3, 4, 5]) {
+      const r = await elo(code + n, false, { ...on, via }); if (t3.vez !== vez) return r.link?.close();
+      if (r.link) { t3.links = [r.link]; t3.code = code; t3.st = 'Ligado. Esperando a lista…'; t3Render(); r.link.send({ hi: { nick: t3Nick(), hero: heroId, v: VERSAO } }); return; }
+      visto.add(r.erro); if (r.erro === 'rede' || (via === 'publico' && r.erro !== 'cheia')) break;
+    }
+    if (visto.has('cheia')) break;
+  }
+  t3.st = visto.has('cheia') ? 'Essa sala já tem 6 pessoas.' : visto.has('mudo') ? 'A sala existe, mas quem criou não respondeu. Peça para deixar a aba do jogo aberta e tente de novo.' : visto.has('semsala') ? SALA_ERR.semsala : SALA_ERR.rede; t3Render();
+}
+function t3Lobby() { // quem criou a sala: manda a lista de lugares para todo mundo
+  const lista = t3.seats.map(o => ({ nick: o.nick, hero: o.hero, vago: o.who == null }));
+  t3.links.forEach((l, i) => { const you = t3.seats.findIndex(o => o.who === i); if (you >= 0) l.send({ lobby: lista, you, code: t3.code }); }); t3Render();
+}
+function t3Sit(who, i) { const de = t3.seats.findIndex(o => o.who === who); if (de < 0 || !t3.seats[i] || t3.seats[i].who != null) return; t3.seats[i] = t3.seats[de]; t3.seats[de] = { nick: '', hero: null, who: null }; if (who === 'h') t3.me = i; t3Lobby(); }
+function t3HostData(d, link) { // recado de um convidado: dado a conferir
+  const i = t3.links.indexOf(link); if (i < 0 || !d || typeof d !== 'object') return; const at = t3.seats.findIndex(o => o.who === i);
+  if (typeof d.ping === 'number') link.send({ pong: d.ping });
+  if (d.hi && typeof d.hi === 'object') {
+    if (d.hi.v !== VERSAO) return link.send({ no: `Vocês estão em versões diferentes (a sala usa a ${VERSAO}). Recarregue a página com Ctrl+F5.` });
+    if (duel.on) return link.send({ no: 'A partida já começou.' });
+    if (at < 0) { const vaga = [0, 3, 2, 4, 5, 1].find(k => t3.seats[k].who == null); if (vaga == null) return link.send({ no: 'Essa sala já tem 6 pessoas.' }); const h = SIM.HERO_IDS.includes(d.hi.hero) ? d.hi.hero : 'kaela'; t3.seats[vaga] = { nick: String(d.hi.nick || 'Jogador').slice(0, 20), hero: t3Free(t3.seats, vaga).includes(h) ? h : t3Free(t3.seats, vaga)[0], who: i }; sound.play('buy'); }
+    return t3Lobby();
+  }
+  if (at < 0) return;
+  if (!duel.on) { if (Number.isInteger(d.seat)) return t3Sit(i, d.seat); if (typeof d.hero === 'string' && t3Free(t3.seats, at).includes(d.hero)) { t3.seats[at].hero = d.hero; return t3Lobby(); } return t3Lobby(); }
+  const L = link.st ||= { ack: -1, seq: 0 }; L.seen = performance.now(); if (Number.isInteger(d.a)) L.ack = Math.max(L.ack, Math.min(d.a, t3.T));
+  if (Array.isArray(d.c)) for (const x of d.c.slice(0, 24)) if (Array.isArray(x) && x[0] === L.seq + 1 && Array.isArray(x[1])) { L.seq++; if (t3.out.length < 60) t3.out.push([at, x[1]]); } // cada comando entra uma vez, na ordem
+}
+function t3Lost(link) { const i = t3.links.indexOf(link), at = t3.seats?.findIndex(o => o.who === i) ?? -1; if (at < 0) return; const nome = t3.seats[at].nick; t3.seats[at] = { nick: '', hero: null, who: null }; link.st = null;
+  if (duel.on && duel.t3) { t3.out.push([at, ['bot']]); fx.push({ k: 'banner', txt: `${nome} saiu`, sub: 'Um bot assumiu o lugar.', warn: true, life: 3, max: 3 }); } else t3Lobby(); }
+function t3Go() { const seats = t3Fill(t3.seats), seed = semente(); t3.links.forEach((l, i) => { const you = t3.seats.findIndex(o => o.who === i); if (you >= 0) { l.st = { ack: -1, seq: 0, seen: performance.now() + 15000 }; l.send({ go: { seats, seed, you } }); } }); t3Begin(seats, seed, t3.me); }
+function t3Begin(seats, seed, me) { // a partida online começa: igual em todos os aparelhos
+  duelReset(); Object.assign(duel, { on: true, t3: true }); Object.assign(t3, { turns: [], got: -1, seq: 0, out: [], T: -1, unacked: [], hash: {} }); Object.assign(pvp, { active: true, ended: false, foeP: { nick: 'Time inimigo' } });
+  for (const k of DUEL_CMDS) { SIM0[k] = SIM0[k] || SIM[k]; SIM[k] = (g2, ...a) => g2 === g && duel.on ? duelCmd(k, a) : SIM0[k](g2, ...a); }
+  t3Start(seats, seed, me, true); duel.on = true;
+}
+function t3GuestData(d, link) {
+  if (!d || typeof d !== 'object') return;
+  if (typeof d.pong === 'number') { const r = performance.now() - d.pong; if (r >= 0 && r < 60000) t3.ping = t3.ping == null ? r : t3.ping * .7 + r * .3; }
+  if (typeof d.no === 'string') { t3Close(); t3.st = d.no.slice(0, 140); return t3Render(); }
+  if (Array.isArray(d.lobby) && d.lobby.length === 6 && Number.isInteger(d.you) && !duel.on) { t3.seats = d.lobby.map(o => ({ nick: String(o?.nick || '').slice(0, 20), hero: SIM.HERO_IDS.includes(o?.hero) ? o.hero : null, who: o?.vago ? null : 'x' })); t3.me = d.you; return t3Render(); }
+  if (d.go && typeof d.go === 'object' && !duel.on) { const { seats, seed, you } = d.go; if (!Array.isArray(seats) || seats.length !== 6 || !Number.isInteger(seed) || !(you >= 0 && you < 6) || !seats.every(o => o && SIM.HERO_IDS.includes(o.hero))) return; return t3Begin(seats.map(o => ({ nick: String(o.nick || '').slice(0, 20), hero: o.hero, bot: !!o.bot })), seed, you); }
+  if (duel.on && Number.isInteger(d.t) && d.c && typeof d.c === 'object') { // turnos f..t; um pacote velho não acrescenta nada
+    if (Number.isInteger(d.q)) t3.unacked = t3.unacked.filter(x => x[0] > d.q);
+    if (d.t > t3.got && d.f <= t3.got + 1) { for (const [k, cs] of Object.entries(d.c)) { const T = +k; if (T > t3.got && T <= d.t && Array.isArray(cs)) t3.turns[T] = cs; } t3.got = d.t; }
+    if (Array.isArray(d.h)) { t3.foeHash = d.h; t3Compare(); }
+  }
+}
+function t3Compare() { const h = t3.foeHash; if (h && t3.hash[h[0]] != null && t3.hash[h[0]] !== h[1]) duelBad(`diferente no turno ${h[0]}`); }
+function t3Packet(l) { // turnos que esta pessoa ainda não confirmou (no máximo 90 por pacote)
+  const L = l.st; if (!L || !l.up) return; const f = L.ack + 1, t = Math.min(t3.T, f + 89), c = {}; for (let k = f; k <= t; k++) if (t3.turns[k]?.length) c[k] = t3.turns[k];
+  l.fast({ t, f, c, q: L.seq, h: t3.hashOut || undefined });
+}
+function t3Step(dt, oculta) { // oculta: a aba está escondida e o passo vem de um relógio mais lento
+  const now = performance.now();
+  if (t3.host) for (const l of t3.links) if (l.st && now - l.st.seen > 15000) t3Lost(l); // sumiu há 15 s: um bot assume
+  if (!t3.host) { // convidado: manda os comandos até serem confirmados e avisa até que turno recebeu
+    for (const c of duel.pend) t3.unacked.push([++t3.seq, c]); if (duel.pend.length || now - t3.lastAck > 66) { t3.lastAck = now; t3.links[0]?.fast({ a: t3.got, c: t3.unacked.slice(0, 24) }); } duel.pend = [];
+  }
+  const atras = t3.host ? 0 : t3.got - Math.floor(duel.tick / TPT); // convidado atrasado corre um pouco para alcançar
+  duel.acc = Math.min(duel.acc + dt * (atras > 4 ? 1.6 : 1), oculta ? 1.5 : atras > 30 ? 1 : 0.3);
+  for (let n = 0; n < (oculta ? 60 : atras > 30 ? 30 : 8) && duel.acc >= TICK; n++) {
+    if (duel.tick % TPT === 0) {
+      const T = duel.tick / TPT;
+      if (t3.host) { for (const c of duel.pend) t3.out.push([t3.me, c]); duel.pend = []; t3.T = T; t3.turns[T] = t3.out; t3.out = []; for (const l of t3.links) t3Packet(l); }
+      else if (t3.got < T) { duel.stall += dt; duel.acc = Math.min(duel.acc, TICK); return; }
+      for (const x of t3.turns[T] || []) if (Array.isArray(x) && Number.isInteger(x[0])) duelExec(x[1], duel.M.views[x[0]]);
+      if (T % 30 === 0) { duelHash(T); t3.hash[T] = duel.hash[T]; duel.hashOut = null; if (t3.host) t3.hashOut = [T, t3.hash[T]]; else t3Compare(); delete t3.hash[T - 600]; }
+    }
+    SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
+  }
+}
+let ocultaT = 0; setInterval(() => { // aba escondida: o navegador para os quadros; a partida 3v3 online segue por aqui para não travar os outros
+  if (!document.hidden || !duel.on || !duel.t3) { ocultaT = 0; return; }
+  const now = performance.now(); if (ocultaT) { t3Step(Math.min(1.5, (now - ocultaT) / 1000), true); for (const V of SIM.viewsOf(g)) V.events = V.events.filter(e => e.k === 'won' || e.k === 'lost'); } ocultaT = now;
+}, 200);
+function teamBar() { // faixa de cima: o outro time, o placar e a ligação
+  const put = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; }, soma = (L, k) => L.reduce((a, V) => a + (V[k] || 0), 0), pct = Math.ceil(g.ecore.hp / g.ecore.maxHp * 100);
+  put('#foe-nick', `${soma(g.mates, 'hk')} × ${soma(g.foes, 'hk')}`); put('#foe-hero', g.foes.map(V => `${V._nick || SIM.HEROES[V.hero.id].name} nv ${V.hero.lvl}${V.hero.dead ? ' (' + Math.ceil(V.hero.respawn) + 's)' : ''}`).join(' · '));
+  $('#foe-core').style.width = pct + '%'; put('#foe-txt', `Núcleo ${pct}% · rodada ${g.wave + 1} em ${Math.max(0, Math.ceil(g.countdown))}s${duel.stall > 1 ? ' · esperando quem criou a sala…' : ''}`);
+  if (duel.on && duel.t3) { const net = $('#net'), now = performance.now(); if (!t3.host && now - (t3.pingAt || 0) > 2000) { t3.pingAt = now; t3.links[0]?.send({ ping: now }); }
+    net.hidden = false; net.className = 'net ' + (t3.host || (t3.ping ?? 999) < 90 ? 'ok' : t3.ping < 180 ? 'mid' : 'bad'); put('#net', t3.host ? `Sala ${t3.code} · ${t3.links.filter(l => l.up).length + 1} pessoas` : `Ping ${Math.round(t3.ping ?? 0)} ms · ${t3.links[0]?.direct ? 'direta' : 'servidor'}`); }
+}
+function t3End() { // fim do 3v3: placar dos seis
+  if (pvp.ended && duel.t3) return; const on = duel.t3, won = g.state === 'won'; if (on) pvp.ended = true;
+  const linha = V => `<tr><td>${V.side === g.side ? '🔵' : '🔴'} ${esc(V._nick || (V === g ? 'Você' : 'Bot'))}</td><td>${SIM.HEROES[V.hero.id].name}</td><td>${V.hero.lvl}</td><td>${V.hk || 0}/${V.deaths || 0}</td><td>${V.hero.perks.filter(p => SIM.GOD_IDS.some(k => ENEMIES[k].neutral.perk === p)).length}</td></tr>`;
+  const html = `<h2>${won ? 'Vitória!' : 'Derrota'}</h2><div class="rule"></div><p>${won ? 'O Núcleo inimigo caiu' : 'Seu Núcleo caiu'} em ${Math.floor(g.t / 60)} min, na rodada ${g.wave}.</p><table class="t3res"><tr><th>Quem</th><th>Campeão</th><th>Nível</th><th>Abates/mortes</th><th>Deuses</th></tr>${[...g.mates, ...g.foes].map(linha).join('')}</table><div class="row"><button class="primary" id="o-again">Voltar</button></div>`;
+  if (on) setTimeout(() => pvpLeave(), 2500); showOverlay(html); $('#o-again').onclick = () => { $('#pvpbar').hidden = true; showSelect(); };
+}
+
 /* ---------- assistente das primeiras rodadas (só jogando sozinho ou contra o bot) ---------- */
 // cada dica: o texto, quando ela já está feita (some sozinha), quando faz sentido mostrar e, se for só informativa, quantos segundos fica
 const TUT = [
@@ -3744,11 +4169,12 @@ const TUT = [
   { txt: 'Torres ficam mais fortes: clique numa torre sua e em Melhorar (ou tecla U). Melhorar também conserta a torre.', done: () => g.towers.some(t => t.lvl > 0), when: () => g.towers.length > 0 && g.gold >= 100 },
   { txt: 'Plataformas que brilham são especiais. A dourada (colina) dá mais alcance e acerta voadores; a roxa (altar) dá mais dano e tiro mais rápido.', done: () => g.towers.some(t => t.bonus), when: () => g.wave >= 2, secs: 16 },
   { txt: 'Entre as rodadas há um intervalo curto: é a hora de comprar, melhorar torres e voltar ao cristal para curar o campeão.', done: () => false, when: () => g.brk, secs: 10 },
-  { txt: 'Os bichos da mata (javali, lobo, cervo, sapo) dão ouro e um bônus permanente. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16 },
+  { txt: 'Os bichos da mata nascem em lugares sorteados e dão ouro e um bônus permanente. Os que brilham são raros e valem mais. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16 },
+  { txt: 'No covil, no centro do mapa, desperta um deus a cada poucos minutos. Ele é muito forte: sozinho, só lá pelos 10 minutos. Derrubá-lo dá um poder permanente ligado à história dele.', done: () => g.t > 300, when: () => g.t > 150, secs: 14 },
   { txt: 'Quando aparecer "Novo talento", aperte T e escolha. Pronto, você já sabe o básico. Boa partida!', done: () => false, when: () => g.wave >= 3, secs: 12 },
 ];
 const tut = { i: 0, at: 0, moved: false, shown: -1 }; let tutPause = false; // cada dica nova pausa a partida até a pessoa clicar em Continuar
-function tutOn() { return !store.get('tutDone', false) && !duel.on && !pvp.active && g && g.state === 'play' && overlay.hidden && modal.hidden; }
+function tutOn() { return !store.get('tutDone', false) && !duel.on && !pvp.active && g && !g.team && g.state === 'play' && overlay.hidden && modal.hidden; }
 function tutEnd() { store.set('tutDone', true); $('#tut').hidden = true; tut.shown = -1; tutPause = false; }
 function tutTick() {
   const box = $('#tut');
