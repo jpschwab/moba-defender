@@ -2614,7 +2614,7 @@ function drawRange(c, x, y, r, ok = true) {
 /* ---------- câmera: o mapa é maior que a tela e visto de um ângulo inclinado ---------- */
 // O mundo é desenhado em "wcv" (retângulo de mundo); a tela mostra esse quadro em perspectiva: o alto da tela vê mais
 // mundo (longe) e a base vê menos (perto). PK = quanto a fileira de cima é mais larga que a de baixo; PC = achatamento vertical.
-const cam = { x: 0, y: 0, z: 1 }; let zMin = .5, zMax = 2, showMini = true;
+const cam = { x: 0, y: 0, z: 1 }; let zMin = .5, zMax = 2, showMini = true, zoomGoal = null, padCache = null, padAt = 0; // zoomGoal: aonde o zoom pela roda está deslizando
 const wcv = document.createElement('canvas'), wctx = wcv.getContext('2d');
 let PK = 1.3, PC = .82, PQ = 1, R3 = false; // R3: visual 3D ligado (tres.js); nele a câmera é a do Three e este quadro vira a camada do chão
 function present() { // projeta o quadro do mundo na tela em faixas horizontais: cada faixa da tela é uma fileira do mundo esticada
@@ -2641,7 +2641,11 @@ function projO(sx, sy) { // ponto da tela (px) → ponto no quadro do mundo (px 
   const d = 1 / (1 / PK + v * (1 - 1 / PK)), t = (PK - d) / (PK - 1), s = .5 + (u - .5) * d / PK;
   return { ox: s * wcv.width, oy: t * wcv.height };
 }
-function panelPad() { // quanto da tela cada borda tem coberta por painéis (fração da largura/altura)
+function panelPad() { // medir a página força o navegador a recalcular o layout: guarda a medida por 250 ms (e refaz ao mudar o tamanho da janela)
+  const now = performance.now(); if (padCache && now - padAt < 250) return padCache;
+  padAt = now; return (padCache = panelPad0());
+}
+function panelPad0() { // quanto da tela cada borda tem coberta por painéis (fração da largura/altura)
   const W0 = innerWidth, H0 = innerHeight, box = q => { const e = document.querySelector(q); if (!e || e.hidden || !e.getClientRects().length || document.body.classList.contains('ov')) return null; const r = e.getBoundingClientRect(); return r.width ? r : null; };
   const hud = box('.hud'), info = box('#info'), shop = box('.shopwrap'), champ = box('.dock > .panel'), dpr = cv.width / (cv.getBoundingClientRect().width || 1), M = mini();
   const mw = showMini ? M.w / dpr + 16 : 0, mh = showMini ? M.h / dpr + 16 : 0, over = !!(hud && getComputedStyle(document.querySelector('.hud')).position === 'fixed');
@@ -2961,7 +2965,9 @@ function resize() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   PQ = Math.min(1, 2400 / (PK * cv.width)); // limita o tamanho do quadro do mundo (memória e velocidade)
   wcv.width = Math.round(cv.width * PK * PQ); wcv.height = Math.round(cv.height * PK / PC * PQ);
-  zMin = Math.max(wcv.width / W, wcv.height / H); // afastado ao máximo, o quadro ainda fica todo dentro do mapa zMax = PQ * cv.width / 1280 * 1.8;
+  zMin = Math.max(wcv.width / W, wcv.height / H); // afastado ao máximo, o quadro ainda fica todo dentro do mapa
+  zMax = Math.max(zMin * 1.6, PQ * cv.width / 1280 * 1.8); // aproximado ao máximo: proporcional à tela, e sempre com algum zoom mesmo em janela estreita
+  padCache = null; zoomGoal = null;
   if (first) { cv._sized = true; cam.z = PQ * cv.width / 1500; } else cam.z = zMin * rel;
   centerOn(cx, cy); if (R3) T3.resize();
 }
@@ -3259,7 +3265,7 @@ const ptrs = new Map(); let drag = null, pinch = null;
 // câmera: seguir o campeão (opção, tecla Y) e andar quando o mouse encosta na borda da tela (opção, ligada)
 let follow = store.get('follow', false), edgeScroll = store.get('edge', true), mouseX = -1, mouseY = -1, mouseIn = false; const EDGE = 8;
 function setFollow(on, quiet) { follow = on; store.set('follow', on); if (!quiet) fx.push({ k: 'banner', txt: on ? 'Câmera seguindo o campeão' : 'Câmera solta', sub: `Tecla ${keyName(KEYS.follow)} ou Opções > Configurações`, life: 1.4, max: 1.4 }); if ($('#cfg-follow')) $('#cfg-follow').checked = on; }
-addEventListener('mousemove', ev => { mouseX = ev.clientX; mouseY = ev.clientY; mouseIn = true; });
+addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; mouseX = ev.clientX; mouseY = ev.clientY; mouseIn = ev.target === cv; }); // rolagem pela borda: só com mouse de verdade e em cima do mapa (não em cima dos botões, nem com toque)
 document.documentElement.addEventListener('mouseleave', () => { mouseIn = false; }); addEventListener('blur', () => { mouseIn = false; });
 let rHold = null; // botão direito segurado: o campeão vai seguindo o mouse
 function holdTick() {
@@ -3288,7 +3294,7 @@ cv.addEventListener('pointermove', ev => {
   if (ev.pointerType !== 'touch') hover = worldAt(ev);
   if (!ptrs.has(ev.pointerId)) return;
   const p = screenAt(ev); ptrs.set(ev.pointerId, p);
-  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; zoomAt((a.sx + b.sx) / 2, (a.sy + b.sy) / 2, pinch.z * Math.hypot(a.sx - b.sx, a.sy - b.sy) / pinch.d); return; }
+  if (pinch && ptrs.size === 2) { zoomGoal = null; const [a, b] = [...ptrs.values()]; zoomAt((a.sx + b.sx) / 2, (a.sy + b.sy) / 2, pinch.z * Math.hypot(a.sx - b.sx, a.sy - b.sy) / pinch.d); return; }
   if (!drag || drag.btn === 2) return;
   const dx = p.sx - drag.sx, dy = p.sy - drag.sy;
   if (!drag.moved && Math.hypot(dx, dy) > 10 * cv.width / cv.getBoundingClientRect().width) drag.moved = true; // passou de um clique: é arrasto
@@ -3296,7 +3302,13 @@ cv.addEventListener('pointermove', ev => {
 });
 cv.addEventListener('pointerleave', () => { hover = null; hoverU = null; });
 cv.addEventListener('pointercancel', ev => { ptrs.delete(ev.pointerId); pinch = null; drag = null; });
-cv.addEventListener('wheel', ev => { ev.preventDefault(); const p = screenAt(ev); zoomAt(p.sx, p.sy, cam.z * Math.pow(1.0015, -ev.deltaY)); }, { passive: false });
+// zoom pela roda: desliza até o nível pedido, sempre em volta do ponto do mouse
+cv.addEventListener('wheel', ev => {
+  ev.preventDefault(); const p = screenAt(ev), dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? innerHeight : 1); // alguns mouses mandam a rolagem em linhas ou páginas
+  const z = Math.max(zMin, Math.min(zMax, (zoomGoal ? zoomGoal.z : cam.z) * Math.pow(1.0015, -Math.max(-400, Math.min(400, dy)))));
+  if (reduceMotion) { zoomGoal = null; zoomAt(p.sx, p.sy, z); } else zoomGoal = { sx: p.sx, sy: p.sy, z };
+}, { passive: false });
+function zoomTick(dt) { if (!zoomGoal) return; const G = zoomGoal, z = Math.abs(G.z - cam.z) < G.z * 0.002 ? G.z : cam.z + (G.z - cam.z) * (1 - Math.exp(-dt * 16)); if (z === G.z) zoomGoal = null; zoomAt(G.sx, G.sy, z); }
 function order(p) { // clique de mover/atacar (direito, ou esquerdo no chão): marca na hora e o campeão já vira
   const u = SIM.unitAt(g, p.x, p.y), m = amode && !u; amode = false; tut.moved = true;
   if (m) SIM.attackMove(g, p.x, p.y); else SIM.orderAt(g, p.x, p.y, u?.id);
@@ -3710,7 +3722,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v62'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v63'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4231,8 +4243,8 @@ function frame(now) {
   else if (tutPause) time += dt; // pausado pela dica: a plataforma indicada continua piscando
   const ex = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseX >= innerWidth - EDGE) - (mouseX <= EDGE) : 0, ey = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseY >= innerHeight - EDGE) - (mouseY <= EDGE) : 0;
   if (held.size || ex || ey) { const v = wcv.width / cam.z * .7 * dt; cam.x += ((held.has('arrowright') - held.has('arrowleft')) || ex) * v; cam.y += ((held.has('arrowdown') - held.has('arrowup')) || ey) * v; clampCam(); }
-  else if (follow && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = Math.min(1, dt * 7); centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
-  holdTick(); hoverUpdate(); drain(); draw(); hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
+  else if (follow && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
+  zoomTick(dt); holdTick(); hoverUpdate(); drain(); draw(); hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
   requestAnimationFrame(frame);
 }
 if (document.fonts) document.fonts.ready.then(resize);
