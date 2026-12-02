@@ -438,7 +438,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <label class="cfgchk"><input type="checkbox" id="cfg-quick"> Mira rápida <small>(a tecla da habilidade lança direto onde está o mouse, sem o segundo clique)</small></label>
   <label class="cfgchk"><input type="checkbox" id="cfg-release"> Lançar ao soltar a tecla <small>(segure a tecla da habilidade para ver onde ela vai cair e solte para lançar onde está o mouse; a mira rápida, se ligada, tem a vez)</small></label>
   <h4>Teclas <small>clique numa ação e aperte a tecla nova</small></h4>
-  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="atual">Atual (padrão)</button> <button data-preset="proposto" title="Habilidades em Q W E (R também vale), Espaço segurado prende a câmera no campeão, P pausa, D melhora, X vende, S para">Proposto</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
+  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="padrao" title="Habilidades em Q W E (R também vale), Espaço segurado acompanha o campeão, P pausa, D melhora, X vende, S para">Padrão (Q W E)</button> <button data-preset="antigo" title="O mapa de antes: habilidades em Q W R, Espaço pausa, C centraliza, U melhora, S vende, H para">Antigo (Q W R)</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
   <div class="cfgkeys" id="cfg-keys"></div>
   <div class="row"><button id="cfg-reset">Voltar ao padrão</button><button class="primary" onclick="this.closest('dialog').close()">Fechar</button></div></dialog>
 <dialog id="d-sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
@@ -3670,9 +3670,9 @@ soundLabel();
 }
 
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
-const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], stop: ['Parar', 'h'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
-  talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'u'], sell: ['Vender torre', 's'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', ' '], speed: ['Velocidade', 'f'],
-  center: ['Centralizar no campeão (segure para manter)', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
+const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'e'], amove: ['Atacar andando', 'a'], stop: ['Parar', 's'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
+  talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'd'], sell: ['Vender torre', 'x'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', 'p'], speed: ['Velocidade', 'f'],
+  center: ['Centralizar no campeão (segure para manter)', ' '], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
 const KEY_FIXED = new Set(['escape', 'enter', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 let KEYS = {};
 function keysLoad() { const saved = store.get('keys', {}) || {}; KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = typeof saved[a] === 'string' && saved[a] && !KEY_FIXED.has(saved[a]) ? saved[a] : d; }
@@ -3681,11 +3681,11 @@ const keyName = k => k === ' ' ? 'Espaço' : k.length === 1 ? k.toUpperCase() : 
 const keyAct = k => Object.keys(KEYS).find(a => KEYS[a] === k);
 const keyOf = ev => { const m = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || ''); return m ? m[1] : (ev.key || '').toLowerCase(); }; // a tecla física: Shift+1 continua sendo 1
 const comAtalho = ev => ev.ctrlKey || ev.altKey || ev.metaKey; // Ctrl/Alt/Cmd + tecla é do navegador (salvar, recarregar...), não do jogo
-const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R mudou de tecla: R, livre, continua lançando ela
+const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R está no E (padrão): o R, livre, continua lançando ela
 // conjuntos prontos de teclas: partem do padrão e trocam só o que está listado (ações que não existirem nesta versão ficam de fora)
 const KEY_PRESETS = {
-  atual: {},
-  proposto: { r: 'e', stop: 's', sell: 'x', upgrade: 'd', center: ' ', pause: 'p' }, // tudo do combate ao alcance da mão esquerda parada em Q W E / A S D
+  padrao: {}, // Q W E / A S D: tudo do combate ao alcance da mão esquerda parada; Espaço segurado acompanha o campeão, P pausa
+  antigo: { r: 'r', stop: 'h', upgrade: 'u', sell: 's', center: 'c', pause: ' ' }, // o mapa de antes da v78 (Q W R, Espaço pausa)
   canhoto: { q: 'p', w: 'o', r: 'i', amove: 'l', stop: 'k', upgrade: 'j', sell: '.', center: ' ', pause: 'q', follow: 't', shop: 'n', buy: 'h', talent: 'y', wave: 'b', speed: 'g', mini: 'm', t1: '0', t2: '9', t3: '8', t4: '7', t5: '6' }, // mouse na mão esquerda, teclado na direita
 };
 function keysPreset(id) { KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = d; for (const [a, k] of Object.entries(KEY_PRESETS[id] || {})) if (a in KEY_DEF) KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
