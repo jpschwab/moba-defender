@@ -44,7 +44,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8000/index.html', URL0 = BASE 
   const n2 = await q.evaluate(async () => (await (await caches.open('moba-' + VERSAO)).keys()).length);
   check('botão "Guardar para jogar sem internet" guarda tudo', n2 > 450, n2 + ' arquivos');
   await c2.setOffline(true);
-  const r2 = await q.evaluate(async () => Promise.all(['arte/vfx/meteoro_0', 'arte/anim/kesh_3', 'arte/itens/espada'].map(async k => { const im = new Image(); const src = [...document.querySelectorAll('img')].map(i => i.src).find(s => s.includes(k)) || (k + '.png'); return fetch(src).then(x => x.status).catch(() => 0); })));
+  const r2 = await q.evaluate(async () => Promise.all(['arte/vfx/meteoro_0', 'arte/anim/kesh_3', 'arte/itens/espada'].map(async k => { const im = new Image(); const src = [...document.querySelectorAll('img')].map(i => i.src).find(s => s.includes(k)) || (k + '.webp'); return fetch(src).then(x => x.status).catch(() => 0); })));
   check('sem internet, efeitos, poses e itens que nunca apareceram vêm do cache', r2.every(s => s === 200), r2.join(','));
   check('sem erros na página', !erros.length, erros.join(' | '));
   console.log(ok ? 'pwa ok' : 'pwa FALHOU'); await b.close(); process.exit(ok ? 0 : 1);

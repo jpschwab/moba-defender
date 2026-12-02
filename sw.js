@@ -3,7 +3,7 @@
 // para ninguém ficar preso numa versão antiga (quem tem versão diferente não entra na mesma sala online).
 const VERSAO = new URL(self.location).searchParams.get('v') || 'sem-versao';
 const CACHE = 'moba-' + VERSAO;
-const BASE = ['./', 'index.html', 'manifest.webmanifest', 'som/sons.js', 'arte/emblema.png', 'arte/icone-192.png', 'arte/icone-512.png'];
+const BASE = ['./', 'index.html', 'manifest.webmanifest', 'som/sons.js', 'arte/emblema.webp', 'arte/icone-192.png', 'arte/icone-512.png'];
 const FONTES = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
 self.addEventListener('install', ev => {

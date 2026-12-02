@@ -303,7 +303,7 @@ button.primary { background: linear-gradient(180deg, #f2d690, #b88a3c 60%, #8a65
 .pvpbar { border-radius: 0; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
 .emb { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
 .emb-big { width: clamp(64px, 10vh, 110px); height: auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,.7)); margin-bottom: -6px; }
-.overlay { background: linear-gradient(180deg, rgba(4,8,12,.55), rgba(4,8,12,.88) 55%, rgba(4,8,12,.97)), url("arte/capa.jpg") center / cover no-repeat, #05090d; }
+.overlay { background: linear-gradient(180deg, rgba(4,8,12,.55), rgba(4,8,12,.88) 55%, rgba(4,8,12,.97)), url("arte/capa.webp") center / cover no-repeat, #05090d; }
 .tag.role { display: inline-flex; align-items: center; gap: 4px; padding-left: 2px; }
 .tag.role img { width: 18px; height: 18px; }
 
@@ -406,7 +406,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 
 <div class="app">
   <header class="hud">
-    <img class="emb" src="arte/emblema.png" alt=""><h1 class="brand">MOBA Defender<small>Arena das Três Rotas</small></h1>
+    <img class="emb" src="arte/emblema.webp" alt=""><h1 class="brand">MOBA Defender<small>Arena das Três Rotas</small></h1>
     <div class="stats">
       <div class="stat"><small>Núcleo <span id="s-lives">20/20</span></small><div class="corebar"><i id="s-core" style="width:100%"></i></div></div>
       <div class="stat gold"><small>Ouro</small><b id="s-gold">0</b></div>
@@ -491,7 +491,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 <div class="modal" id="modal" hidden></div>
 <div class="deadmsg" id="deadmsg" hidden></div>
 <div class="sr-only" id="anuncio" aria-live="polite" aria-atomic="true"></div>
-<div class="tut" id="tut" hidden role="status" aria-live="polite"><img src="arte/emblema.png" alt=""><div><b>Assistente</b><p id="tut-txt"></p><div class="row"><button id="tut-ok" class="primary">Entendi</button><button id="tut-skip">Pular dicas</button><small id="tut-n"></small></div></div></div>
+<div class="tut" id="tut" hidden role="status" aria-live="polite"><img src="arte/emblema.webp" alt=""><div><b>Assistente</b><p id="tut-txt"></p><div class="row"><button id="tut-ok" class="primary">Entendi</button><button id="tut-skip">Pular dicas</button><small id="tut-n"></small></div></div></div>
 
 <script id="sim">
 // Simulação pura, sem DOM: roda igual no navegador e no teste (node).
@@ -2218,7 +2218,7 @@ const MAP_KEYS = ['grama', 'estrada', 'base0', 'base1', 'base2', 'forte0', 'fort
   ...[...Array(8)].map((_, i) => 'arvore' + i), ...[...Array(12)].map((_, i) => 'deco' + i), ...[...Array(8)].map((_, i) => 'ruina' + i), 'portao0', 'portao1'];
 const mapReady = Promise.all(MAP_KEYS.map(k => new Promise(res => {
   const img = new Image(); img.onload = () => { MAP_ART[k] = img; res(); }; img.onerror = () => res();
-  img.src = 'arte/mapa/' + k + (k === 'grama' || k === 'estrada' ? '.jpg' : '.png');
+  img.src = 'arte/mapa/' + k + '.webp';
 })));
 function mkDecor() { // mata, pedras e ruínas, fixas por mapa
   let s = 21; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const out = [], ruins = [];
@@ -2453,14 +2453,14 @@ function animCarrega(keys) {
   for (const k of keys) {
     if (!ANIM_K[k] || ANIM_PEDIDO.has(k)) continue; ANIM_PEDIDO.add(k);
     const fr = []; let n = 0;
-    for (let i = 0; i < 6; i++) { const im = new Image(); im.onload = im.onerror = () => { if (im.naturalWidth) fr[i] = im; if (++n === 6 && fr.some(Boolean)) ANIM[k] = fr; }; im.src = `arte/anim/${k}_${i}.png`; } // só entra quando as 6 poses chegaram: sem misturar pose nova com figura parada
+    for (let i = 0; i < 6; i++) { const im = new Image(); im.onload = im.onerror = () => { if (im.naturalWidth) fr[i] = im; if (++n === 6 && fr.some(Boolean)) ANIM[k] = fr; }; im.src = `arte/anim/${k}_${i}.webp`; } // só entra quando as 6 poses chegaram: sem misturar pose nova com figura parada
   }
 }
 // efeitos das habilidades pintados no Gemini (brilho sobre preto): quadros em sequência, somados como luz
 const VFX_META = {"runa": {"n": 6, "ar": 1.125}, "aurora": {"n": 6, "ar": 1.126}, "impacto": {"n": 6, "ar": 1.151}, "bencao": {"n": 6, "ar": 1.244}, "santuario": {"n": 6, "ar": 1.374}, "terremoto": {"n": 7, "ar": 0.54}, "falcao": {"n": 8, "ar": 0.853}, "flecha": {"n": 4, "ar": 0.128}, "prisao": {"n": 6, "ar": 0.913}, "muralha": {"n": 6, "ar": 0.893}, "chuva": {"n": 6, "ar": 1.008}, "egide": {"n": 6, "ar": 0.913}, "escudo": {"n": 6, "ar": 0.948}, "fortaleza": {"n": 6, "ar": 0.893}, "bastiao": {"n": 6, "ar": 1.199}, "virote": {"n": 6, "ar": 1.063}, "armadilha": {"n": 6, "ar": 0.848}, "saraivada": {"n": 6, "ar": 1.008}, "fogo": {"n": 6, "ar": 1.063}, "chamas": {"n": 6, "ar": 1.0}, "meteoro": {"n": 6, "ar": 0.981}, "raizes": {"n": 6, "ar": 1.199}, "brotos": {"n": 6, "ar": 1.014}, "floresta": {"n": 6, "ar": 1.014}, "sombra": {"n": 6, "ar": 0.899}, "leque": {"n": 6, "ar": 0.848}, "marca": {"n": 6, "ar": 0.981}, "salto": {"n": 6, "ar": 0.948}, "furia": {"n": 6, "ar": 1.0}, "redemoinho": {"n": 6, "ar": 0.899}};
 const VFX = {}; for (const [k, m] of Object.entries(VFX_META)) VFX[k] = { ar: m.ar, im: [], pedido: false };
 function vfxCarrega(nomes) { // cada efeito é baixado uma vez, na primeira vez que alguém precisa dele (antes: os 23 MB de efeitos seguravam o menu)
-  for (const k of nomes) { const V = VFX[k]; if (!V || V.pedido) continue; V.pedido = true; for (let i = 0; i < VFX_META[k].n; i++) { const im = new Image(); im.onload = () => { V.im[i] = im; }; im.src = `arte/vfx/${k}_${i}.png`; } }
+  for (const k of nomes) { const V = VFX[k]; if (!V || V.pedido) continue; V.pedido = true; for (let i = 0; i < VFX_META[k].n; i++) { const im = new Image(); im.onload = () => { V.im[i] = im; }; im.src = `arte/vfx/${k}_${i}.webp`; } }
 }
 const arteFeita = new WeakSet();
 function artePartida(g) { // ao começar uma partida: efeitos e poses dos campeões que estão nela (o resto vem quando aparecer)
@@ -2498,7 +2498,7 @@ const artReady = svgReady.then(() => Promise.all([mapReady, ...RASTER.map(k => n
   const img = new Image();
   img.onload = () => { img._raster = true; SPR[k + '0'] = SPR[k + '1'] = img; if (k === 'golem') SPR.shard0 = SPR.shard1 = img; if (k === 'colossus') SPR.guardian0 = SPR.guardian1 = img; res(); };
   img.onerror = () => res(); // sem a imagem, fica o desenho vetorial
-  img.src = 'arte/' + k + '.png';
+  img.src = 'arte/' + k + '.webp';
 }))]));
 const WHITE = {}; // silhueta branca de cada sprite, para piscar ao levar dano
 const TINTS = { ally: 'hue-rotate(200deg) saturate(1.3)', foe: 'sepia(.5) hue-rotate(-30deg) saturate(1.6)' }, TINTED = new Map(); let sprTint = null;
@@ -3469,7 +3469,7 @@ cv.addEventListener('pointerup', ev => {
 });
 
 const modal = $('#modal');
-const itemImg = id => `<img src="arte/itens/${id}.png" alt="" onerror="this.style.visibility='hidden'">`;
+const itemImg = id => `<img src="arte/itens/${id}.webp" alt="" onerror="this.style.visibility='hidden'">`;
 function closeModal() { const v = modalVolta; modalVolta = null; modal.hidden = true; modal.innerHTML = ''; refresh(true); voltaFoco(v); }
 /* acessibilidade: a janela guarda quem a abriu e devolve o foco ao fechar; se quem abriu sumiu (item do menu Opções, que fecha), o foco vai para o botão Opções */
 let modalVolta = null;
@@ -3539,7 +3539,7 @@ function openTalent() {
   modal.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Escolher talento"><h2>Talento do nível ${(tier + 1) * 3}</h2>
     <p class="sub">${D.name} escolhe um aprimoramento permanente. Cada talento é de um deus: com 3 do mesmo deus vem o Favor; com os 6, a Bênção completa.</p>
     <div class="talents">${SIM.TALENTS[tier].map(T => { const G = SIM.GODS[T.god], n = SIM.godCount(h)[T.god], nx = n + 1 >= 6 ? G.full : n + 1 >= 3 && n < 3 ? G.favor : null;
-      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><img class="talimg" src="arte/talentos/${T.id}.jpg" alt="" onerror="this.remove()"><i class="god" style="--gc:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
+      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><img class="talimg" src="arte/talentos/${T.id}.webp" alt="" onerror="this.remove()"><i class="god" style="--gc:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
     <div class="row"><button id="m-close">Escolher depois <kbd>Esc</kbd></button></div></div>`;
   modal.hidden = false;
   modal.querySelectorAll('[data-tal]').forEach(b => b.onclick = () => { SIM.pickTalent(g, b.dataset.tal); drain(); if (!duel.on && SIM.talentPending(g.hero)) openTalent(); else closeModal(); }); // no duelo o talento vale no turno seguinte
@@ -3558,7 +3558,7 @@ function heroExtras() { // inventário, talentos escolhidos e bônus das caçada
   const hunts = Object.values(ENEMIES).filter(E => E.neutral && !E.god).map(E => [E, h.perks.filter(p => p === E.neutral.perk).length]).filter(([, n]) => n).map(([E, n]) => `${E.name.split(' ')[0]} ×${n} (${E.neutral.txt})`);
   const S = SIM.heroStats(h), ac = Math.round(100 / (S.q.cd / D.q.cd) - 100), stat = [S.defBase >= 1 ? `Defesa ${Math.round(S.defBase)} (−${Math.round((1 - SIM.defCut(S.defBase)) * 100)}% de dano)` : '', ac >= 1 ? `Aceleração ${ac} (recarga −${Math.round((1 - S.q.cd / D.q.cd) * 100)}%)` : ''].filter(Boolean).join(' · ');
   const fav = SIM.godCount(h).flatMap((n, i) => n >= 6 ? [SIM.GODS[i].full.name] : n >= 3 ? [SIM.GODS[i].favor.name] : []);
-  $('#perks').innerHTML = [stat ? `<b>Atributos:</b> ${stat}` : '', tal.length ? `<span class="talrow">${h.talents.map((id, i) => `<img src="arte/talentos/${id}.jpg" alt="" title="${tal[i]}: ${SIM.TALENT_BY_ID[id].desc(D)}">`).join('')}</span><b>Talentos:</b> ${tal.join(', ')}` : '', deuses.length ? `<b>Deuses:</b> ${deuses.join(' · ')}` : '', fav.length ? `<b>Patronos:</b> ${fav.join(', ')}` : '', hunts.length ? `<b>Caçadas:</b> ${hunts.join(' · ')}` : ''].filter(Boolean).join('<br>');
+  $('#perks').innerHTML = [stat ? `<b>Atributos:</b> ${stat}` : '', tal.length ? `<span class="talrow">${h.talents.map((id, i) => `<img src="arte/talentos/${id}.webp" alt="" title="${tal[i]}: ${SIM.TALENT_BY_ID[id].desc(D)}">`).join('')}</span><b>Talentos:</b> ${tal.join(', ')}` : '', deuses.length ? `<b>Deuses:</b> ${deuses.join(' · ')}` : '', fav.length ? `<b>Patronos:</b> ${fav.join(', ')}` : '', hunts.length ? `<b>Caçadas:</b> ${hunts.join(' · ')}` : ''].filter(Boolean).join('<br>');
 }
 
 /* ---------- bestiário: fichas das criaturas que já apareceram (anotadas em VISTO, guardado neste navegador) ---------- */
@@ -3654,7 +3654,7 @@ function openTalentos() {
   modal.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Talentos escolhidos"><h2>Talentos de ${esc(D.name)}</h2>
     <p class="sub">${h.talents.length} de ${SIM.TALENTS.length} escolhidos. ${prox}</p>
     ${h.talents.length ? `<div class="tlist">${h.talents.map((id, i) => { const T = SIM.TALENT_BY_ID[id], G = SIM.GODS[T.god];
-      return `<div class="tline" style="--tcol:${G.col}"><img src="arte/talentos/${esc(id)}.jpg" alt="" onerror="this.style.visibility='hidden'"><i style="color:${G.col}">Nível ${(i + 1) * 3} · ${esc(G.name)}, ${esc(G.txt)}</i><b>${esc(nm(T))}</b><span>${esc(T.desc(D))}</span></div>`; }).join('')}</div>`
+      return `<div class="tline" style="--tcol:${G.col}"><img src="arte/talentos/${esc(id)}.webp" alt="" onerror="this.style.visibility='hidden'"><i style="color:${G.col}">Nível ${(i + 1) * 3} · ${esc(G.name)}, ${esc(G.txt)}</i><b>${esc(nm(T))}</b><span>${esc(T.desc(D))}</span></div>`; }).join('')}</div>`
       : '<p class="sub">Nenhum talento ainda: o primeiro chega no nível 3.</p>'}
     <h3>Fidelidade aos patronos</h3>
     <p class="sub">Com 3 talentos do mesmo deus vem o Favor; com os 6, a Bênção completa.</p>
@@ -3817,8 +3817,8 @@ function endGame() {
 const ROLE_IC = { tanque: 0, mago: 1, maga: 1, atirador: 2, atiradora: 2, suporte: 3, assassina: 4, assassino: 4 };
 function showSelect() { // tela de escolha do campeão
   const best = store.get('best', 0), wins = store.get('classicWins', 0);
-  showOverlay(`<img class="emb-big" src="arte/emblema.png" alt=""><h2>MOBA Defender</h2><p class="sub2">Arena das Três Rotas</p><div class="rule"></div><p>Três rotas e uma horda. Escolha seu campeão, erga torres e segure o Núcleo: no <b>Clássico</b>, até a rodada 40; no <b>Survival</b>, pelo maior número de rodadas que conseguir. Ou desafie alguém online.</p>
-    <div class="picks">${SIM.HERO_IDS.map(id => { const D = SIM.HEROES[id]; return `<button class="pick" data-hero="${id}" aria-pressed="${id === heroId}"><canvas width="144" height="144"></canvas><span class="pn">${D.name}</span><span class="tag role role-${D.role.toLowerCase()}"><img src="arte/funcao_${ROLE_IC[D.role.toLowerCase()]}.png" alt="">${D.role}</span><span class="pb">${D.blurb}</span><span class="pa"><b>Q</b> ${D.q.name} · <b>W</b> ${D.w.name} · <b>R</b> ${D.r.name}</span></button>`; }).join('')}</div>
+  showOverlay(`<img class="emb-big" src="arte/emblema.webp" alt=""><h2>MOBA Defender</h2><p class="sub2">Arena das Três Rotas</p><div class="rule"></div><p>Três rotas e uma horda. Escolha seu campeão, erga torres e segure o Núcleo: no <b>Clássico</b>, até a rodada 40; no <b>Survival</b>, pelo maior número de rodadas que conseguir. Ou desafie alguém online.</p>
+    <div class="picks">${SIM.HERO_IDS.map(id => { const D = SIM.HEROES[id]; return `<button class="pick" data-hero="${id}" aria-pressed="${id === heroId}"><canvas width="144" height="144"></canvas><span class="pn">${D.name}</span><span class="tag role role-${D.role.toLowerCase()}"><img src="arte/funcao_${ROLE_IC[D.role.toLowerCase()]}.webp" alt="">${D.role}</span><span class="pb">${D.blurb}</span><span class="pa"><b>Q</b> ${D.q.name} · <b>W</b> ${D.w.name} · <b>R</b> ${D.r.name}</span></button>`; }).join('')}</div>
     <div class="niveis" role="group" aria-label="Dificuldade do Clássico">Dificuldade do Clássico: ${Object.entries(SIM.NIVEIS).map(([k, v]) => `<button data-nivel="${k}" aria-pressed="${k === nivel}" title="Inimigos com ${Math.round(v.hp * 100)}% de vida, ${Math.round(v.gold * 100)}% do ouro e ${v.lives} vidas no Núcleo">${v.name}</button>`).join('')}</div>
     <div class="row"><button class="primary" id="o-start" title="40 rodadas, com fim">Clássico · 40 rodadas</button><button class="primary" id="o-survival" title="Ondas sem fim; o campeão, o ouro, o Núcleo e as torres continuam crescendo">Survival · sem fim</button><button id="o-3v3" class="pvpbtn" title="Mapa grande, três contra três: com bots ou com até 6 amigos">3v3 · mapa grande</button><button id="o-online" class="pvpbtn">Arena contra bot ou online</button></div>${wins || best ? `<p class="note">${[wins ? `Vitórias no Clássico: ${wins}` : '', best ? `Recorde no Survival: ${best} ${best === 1 ? 'rodada' : 'rodadas'}` : ''].filter(Boolean).join(' · ')}</p>` : ''}`);
   overlay.querySelectorAll('.pick').forEach(b => {
@@ -4012,7 +4012,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v79'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v80'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4556,7 +4556,7 @@ $('#b-offline').onclick = async () => { // baixa de uma vez toda a arte, os sons
   $('#opts').open = false; const b = $('#b-offline'); if (b.disabled) return; b.disabled = true;
   animCarrega(Object.keys(ANIM_K)); vfxCarrega(Object.keys(VFX_META)); fetch('som/trilha.mp3').catch(() => {});
   const box = document.createElement('div'); box.hidden = true; document.body.append(box); // as mesmas imagens que a loja e os talentos usam
-  box.innerHTML = Object.keys(SIM.ITEMS).map(itemImg).join('') + Object.keys(SIM.TALENT_BY_ID).map(id => `<img src="arte/talentos/${id}.jpg" alt="">`).join('');
+  box.innerHTML = Object.keys(SIM.ITEMS).map(itemImg).join('') + Object.keys(SIM.TALENT_BY_ID).map(id => `<img src="arte/talentos/${id}.webp" alt="">`).join('');
   const conta = async () => { try { return (await (await caches.open('moba-' + VERSAO)).keys()).length; } catch { return 0; } };
   let antes = -1, parado = 0;
   while (parado < 3) { await new Promise(r => setTimeout(r, 1000)); const n = await conta(); b.textContent = `Guardando… ${n} arquivos`; parado = n === antes ? parado + 1 : 0; antes = n; }
