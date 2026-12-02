@@ -611,7 +611,7 @@ const SIM = (() => {
   // sorte de cada bicho que nasce: comum (70%), abençoado (22%: bônus em dobro) ou dourado (8%: muito ouro); os raros são mais fortes
   const SORTE = [{ name: '', hp: 1, dmg: 1, x: 1 }, { name: 'Abençoado', hp: 1.35, dmg: 1.25, x: 2 }, { name: 'Dourado', hp: 1.2, dmg: 1.1, x: 1, gold: 150 }];
   // LAIRT: 1º deus aos 3 min; o próximo, 4 min depois da queda. hp/dmg: força até os 10 min (depois +5% por minuto). solo: nos modos sem outro time o campeão tem menos vida
-  const LAIRT = { first: 180, back: 240, warn: 20, hp: 7500, dmg: 1.5, solo: 0.72, grow: 0.05, leash: 340, max: 2 };
+  const LAIRT = { first: 180, back: 240, warn: 20, hp: 7500, dmg: 1.5, solo: 0.72, grow: 0.06, leash: 340, max: 2 };
   const rand = g => { let x = g.seed = (g.seed + 0x6D2B79F5) | 0; x = Math.imul(x ^ x >>> 15, 1 | x); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; // sorteio com semente: igual em todos os aparelhos
   const viewsOf = g => g.M ? g.M.views : [g], matesOf = g => g.mates || [g];
   const CHAMPS = ['vorna', 'drask', 'morbida'];
@@ -659,8 +659,8 @@ const SIM = (() => {
     b: { name: 'Sobrecarga', desc: 'O raio atordoa cada inimigo atingido.', levels: [
       { cost: 320, dmg: 65, rate: 1.0, range: 170, chain: 5, stun: 0.5 }, { cost: 460, dmg: 95, rate: 0.95, range: 180, chain: 6, stun: 0.7 }] } };
   TOWERS.lance.specs = {
-    a: { name: 'Balista Real', desc: 'Dano triplo em chefes e campeões.', levels: [
-      { cost: 360, dmg: 300, rate: 2.0, range: 340, boss: 3 }, { cost: 500, dmg: 430, rate: 1.9, range: 360, boss: 3 }] },
+    a: { name: 'Balista Real', desc: 'Dano dobrado em chefes e campeões.', levels: [
+      { cost: 360, dmg: 300, rate: 2.0, range: 340, boss: 2 }, { cost: 500, dmg: 430, rate: 1.9, range: 360, boss: 2 }] }, // era 3×: derrubava campeões da horda com um tiro
     b: { name: 'Lança Trovejante', desc: 'A lança atravessa todos os inimigos da linha.', levels: [
       { cost: 340, dmg: 220, rate: 2.0, range: 330, line: 26 }, { cost: 480, dmg: 320, rate: 1.9, range: 350, line: 30 }] } };
   const ORDER = ['sentinel', 'cannon', 'glacial', 'storm', 'lance'];
@@ -878,7 +878,7 @@ const SIM = (() => {
      { id: 'truque', name: D => D.r.name + ' Veloz', desc: D => `+54 de aceleração só para ${D.r.name} (35% mais rápida)`, m: { rcd: 0.35 } }],
     [{ id: 'senhor', name: 'Senhor da Guerra', desc: () => '+20% de dano, +15% de velocidade de ataque e os ataques atingem em volta com 30% do dano', m: { dmgP: 0.2, rate: 0.15, cleave: 0.3 } },
      { id: 'baluarte', name: 'Baluarte', desc: () => 'O Núcleo ganha +3 de vida máxima e se cura em 3 agora. +11 de defesa', m: { core: 3, armor: 0.1 } },
-     { id: 'caduceu', name: 'Caduceu', desc: () => 'Regenera 15 por segundo e cura 10% do dano causado', m: { regen: 15, ls: 0.1 } }],
+     { id: 'caduceu', name: 'Caduceu', desc: () => 'Regenera 8 por segundo e cura 6% do dano causado', m: { regen: 8, ls: 0.06 } }],
     [{ id: 'avatar', name: 'Avatar de Ares', desc: () => '+30% de dano, de vida e de velocidade de ataque', m: { dmgP: 0.3, hpP: 0.3, rate: 0.3 } },
      { id: 'general', name: 'General de Atena', desc: () => 'Torres a até 260 do campeão causam +30% de dano e atiram 15% mais rápido', m: { aura: 0.3, auraRate: 0.15 } },
      { id: 'asas', name: 'Asas de Hermes', desc: () => '+54 de aceleração e +30% de efeito das habilidades', m: { cd: 0.35, ab: 0.3 } }],
@@ -1124,7 +1124,7 @@ const SIM = (() => {
       g.neutrals.push({ id: g.nextId++, type, sorte, camp: c.id, x: c.x, y: c.y, hp, maxHp: hp, ang: PI, slow: 0, slowT: 0, stunT: 0, acd: 1, aggro: false, fighting: false, wave: Math.max(1, g.wave), lane: -1, d: 0 });
     }
   }
-  const godGrow = t => 1 + LAIRT.grow * Math.max(0, t / 60 - 10);
+  const godGrow = t => 1 + LAIRT.grow * Math.max(0, t / 60 - LAIRT.first / 60); // cresce desde a primeira aparição, para acompanhar o campeão
   function stepLair(g) { // covil: um deus por vez, sorteado, nunca o mesmo duas vezes seguidas
     if (g.state !== 'play' || g.neutrals.some(m => ENEMIES[m.type].god)) return;
     const tell = ev => { for (const V of viewsOf(g)) V.events.push({ x: LAIR.x, y: LAIR.y, ...ev }); };
@@ -1634,9 +1634,9 @@ const SIM = (() => {
       m.done = true; const E = ENEMIES[m.type], N = E.neutral, L = SORTE[m.sorte || 0];
       if (E.god) { g.godAt = g.t + LAIRT.back; g.godLast = m.type; } else g.camps[m.camp].back = g.wave + (N.back || 3);
       for (const V of E.god ? matesOf(g) : [g]) { // deus: o time inteiro ganha; bicho: só quem matou
-        const H = V.hero, max = E.god ? LAIRT.max : 3, before = heroStats(H).hp; let n = 0, gold = N.gold ? N.gold + 6 * g.wave : 0;
+        const H = V.hero, max = E.god ? LAIRT.max : Math.min(3, 1 + Math.floor(g.wave / 6)), before = heroStats(H).hp; let n = 0, gold = N.gold ? N.gold + 6 * g.wave : 0;
         if (N.buff) V.runeT = N.buff; if (N.siege) V.guardUntil = g.wave + N.siege;
-        for (let i = 0; i < L.x; i++) if (H.perks.filter(q => q === N.perk).length < max) { H.perks.push(N.perk); n++; } // bônus permanente da caçada, com teto por bicho
+        for (let i = 0; i < L.x; i++) if (H.perks.filter(q => q === N.perk).length < max) { H.perks.push(N.perk); n++; } // bônus permanente da caçada, com teto por bicho (sobe com as rodadas: 1 até a 5, 2 até a 11, 3 depois)
         if (!n) gold += 60; if (L.gold) gold += L.gold + 8 * g.wave; V.gold += gold; // teto cheio: ouro no lugar
         if (H.focus === m.id) H.focus = null;
         if (!H.dead) H.hp = Math.max(1, H.hp + heroStats(H).hp - before);
@@ -3734,7 +3734,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v65'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v66'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
