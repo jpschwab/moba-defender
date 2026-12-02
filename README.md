@@ -70,11 +70,7 @@ O resultado aparece no próprio PR: verde, pode aceitar; vermelho, clique em "De
 
 ## Como enviar
 
-1. `git pull` sempre antes de começar, porque mais de uma pessoa mexe aqui.
-2. Faça a mudança e rode o teste.
-3. `git add -A`, `git commit -m "o que mudou"`, `git push`.
-
-O que entra na `main` vai ao ar no endereço do jogo em cerca de um minuto.
+O passo a passo está em [AGENTS.md](AGENTS.md): ramo próprio, PR e testes verdes. O que entra na `main` vai ao ar em cerca de um minuto.
 
 ## Modo online
 

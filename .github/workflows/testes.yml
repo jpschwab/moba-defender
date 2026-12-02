@@ -1,0 +1,46 @@
+# Roda os testes sozinho a cada pull request e a cada envio para a main.
+# O resultado aparece no próprio PR: verde, pode aceitar; vermelho, abra o link para ver o que quebrou.
+# As partidas dos robôs (test2.js completo, ~15 min) e o duelo em dois navegadores (test_online.js) continuam manuais.
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regras:
+    name: Regras e duelo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Duelo (regras dos dois times, sincronia e matemática exata)
+        run: node testes/test_duelo.js index.html
+      - name: Regras (sem as partidas dos robôs)
+        run: RAPIDO=1 node testes/test2.js index.html
+
+  servidor:
+    name: Servidor de salas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instala o wrangler
+        run: npm install --no-audit --no-fund
+      - name: Sobe o servidor de salas no próprio GitHub
+        run: |
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -s localhost:8787/ | grep -q "no ar" && exit 0; sleep 2; done
+          echo "o servidor não subiu:"; cat dev.log; exit 1
+      - name: Dois jogadores de mentira testam as salas
+        run: node teste.mjs

@@ -17,6 +17,8 @@ jobs:
             const { owner, repo } = context.repo, title = 'Diário de mudanças';
             const commits = context.payload.commits || [];
             if (!commits.length) return;
+            const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
+            if (!repoInfo.has_issues) { core.info('Issues desligadas neste repositório: nada a avisar.'); return; }
             const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', per_page: 100 });
             let issue = open.find(i => i.title === title && !i.pull_request);
             if (!issue) issue = (await github.rest.issues.create({ owner, repo, title, body: 'Cada envio para o jogo aparece aqui como comentário.' })).data;
