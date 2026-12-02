@@ -34,14 +34,14 @@ Nos modos sozinhos, cada rodada termina com ouro garantido (25 + 3 × a rodada),
 | Mover o campeão | clique esquerdo no chão (dá para deixar só o direito, em Configurações) ou botão direito; **segurando o direito**, ele vai seguindo o mouse |
 | Atacar | clique num inimigo; parado, o campeão ataca sozinho quem entra no alcance |
 | Atacar andando | **A** + clique (mostra o círculo de alcance) |
-| Parar | **H** |
-| Habilidades | **Q**, **W**, **R** (as de área pedem um clique no mapa; há "mira rápida" e "lançar ao soltar" em Configurações) |
-| Torres | **1** a **5** e clique numa plataforma (**Shift** + clique ergue várias); **U** melhora, **1**/**2** escolhem o ramo, **S** duas vezes vende |
+| Parar | **S** |
+| Habilidades | **Q**, **W**, **E** (o **R** também lança a terceira; as de área pedem um clique no mapa; há "mira rápida" e "lançar ao soltar" em Configurações) |
+| Torres | **1** a **5** e clique numa plataforma (**Shift** + clique ergue várias); **D** melhora, **1**/**2** escolhem o ramo, **X** duas vezes vende |
 | Loja, comprar a peça sugerida, talento | **B**, **G**, **T** |
-| Próxima rodada, velocidade, pausa | **N**, **F**, **Espaço** |
-| Câmera | arrastar o mapa, setas, mouse na borda, roda do mouse para zoom; **C** centraliza (segurando, fica no campeão); **Y** liga a câmera que segue; **M** minimapa |
+| Próxima rodada, velocidade, pausa | **N**, **F**, **P** |
+| Câmera | arrastar o mapa, setas, mouse na borda, roda do mouse para zoom; **Espaço** segurado acompanha o campeão; **Y** liga a câmera que segue; **M** minimapa |
 
-Toda tecla pode ser trocada em Opções › Configurações, que também tem conjuntos prontos: **Atual**, **Proposto** (habilidades em Q W E, Espaço segura a câmera, P pausa, D melhora, X vende, S para) e **Canhoto**.
+Toda tecla pode ser trocada em Opções › Configurações, que também tem conjuntos prontos: **Padrão (Q W E)**, **Antigo (Q W R**, com Espaço para pausar, C para centralizar, U para melhorar, S para vender e H para parar) e **Canhoto**. Quem já tinha trocado alguma tecla continua com as próprias escolhas.
 
 No menu Opções também estão: volume da música e dos efeitos, **Bestiário** (ficha de cada criatura, revelada quando ela aparece numa partida), **Talentos escolhidos**, rever as dicas do tutorial e ouvir os sons. A barra do topo mostra o tempo de partida.
 
