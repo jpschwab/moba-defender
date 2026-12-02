@@ -69,6 +69,8 @@ body.duel #b-wave { display: none !important; } /* no duelo as rodadas têm hora
 .opts[open] > summary { border-color: var(--line-gold, #c8a45a); }
 .opts-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; gap: 6px; min-width: 180px; padding: 8px; background: rgba(9,17,25,.97); border: 1px solid #2c5068; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .opts-menu button { width: 100%; text-align: left; }
+.opts-menu .vol { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px; font: 500 13px Rubik, sans-serif; color: #cfe3f0; }
+.opts-menu .vol input { width: 110px; accent-color: #c8a45a; cursor: pointer; }
 .tut { position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 30; display: flex; gap: 12px; align-items: flex-start; max-width: 380px; padding: 12px 14px; background: rgba(10,20,30,.96); border: 1px solid var(--line-gold, #c8a45a); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55); color: #e8f0f6; font: 15px/1.4 Rubik, sans-serif; animation: tutIn .35s ease-out; }
 .tut img { width: 44px; height: 44px; flex: none; }
 .tut b { display: block; color: #f0d58c; font: 700 13px Cinzel, serif; letter-spacing: .04em; margin-bottom: 2px; }
@@ -378,8 +380,10 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
       <button id="b-pause" aria-pressed="false" title="Pausar (Espaço)">Pausar</button>
       <button id="b-speed" title="Velocidade (F)">Velocidade 1×</button>
       <details class="opts" id="opts"><summary>Opções</summary><div class="opts-menu">
-        <button id="b-sound" aria-pressed="true">Som ligado</button>
+        <button id="b-sound" aria-pressed="true">Efeitos ligados</button>
         <button id="b-music" aria-pressed="true">Música</button>
+        <label class="vol">Música <input type="range" id="vol-mus" min="0" max="100" step="5" aria-label="Volume da música"></label>
+        <label class="vol">Efeitos <input type="range" id="vol-sfx" min="0" max="100" step="5" aria-label="Volume dos efeitos"></label>
         <button id="b-cfg">Configurações</button>
         <button id="b-tut" title="Mostrar de novo as dicas das primeiras rodadas">Rever dicas</button>
         <button id="b-sons" title="Ouvir cada som do jogo">Ouvir os sons</button>
@@ -395,7 +399,9 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <label class="cfgchk"><input type="checkbox" id="cfg-follow"> Câmera segue o campeão <small>(liga e desliga também pela tecla, padrão Y; arrastar o mapa solta a câmera só enquanto você arrasta)</small></label>
   <label class="cfgchk"><input type="checkbox" id="cfg-edge"> Mouse na borda da tela move a câmera</label>
   <label class="cfgchk"><input type="checkbox" id="cfg-quick"> Mira rápida <small>(a tecla da habilidade lança direto onde está o mouse, sem o segundo clique)</small></label>
+  <label class="cfgchk"><input type="checkbox" id="cfg-release"> Lançar ao soltar a tecla <small>(segure a tecla da habilidade para ver onde ela vai cair e solte para lançar onde está o mouse; a mira rápida, se ligada, tem a vez)</small></label>
   <h4>Teclas <small>clique numa ação e aperte a tecla nova</small></h4>
+  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="atual">Atual (padrão)</button> <button data-preset="proposto" title="Habilidades em Q W E (R também vale), Espaço segurado prende a câmera no campeão, P pausa, D melhora, X vende, S para">Proposto</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
   <div class="cfgkeys" id="cfg-keys"></div>
   <div class="row"><button id="cfg-reset">Voltar ao padrão</button><button class="primary" onclick="this.closest('dialog').close()">Fechar</button></div></dialog>
 <dialog id="d-sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
@@ -2037,11 +2043,12 @@ const motes = Array.from({ length: 90 }, (_, i) => ({ x: (i * 397) % W, y: (i * 
 
 /* ---------- som ---------- */
 const sound = {
-  on: store.get('sound', true), music: store.get('music', true), ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
+  on: store.get('sound', true), music: store.get('music', true), volSfx: store.get('volSfx', 1), volMus: store.get('volMus', 1), master: null, ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
   wake() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
-    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
+    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+    this.master = c.createGain(); this.master.gain.value = this.volSfx; comp.connect(this.master).connect(c.destination); // volume dos efeitos (vale também para o eco)
     this.out = c.createGain(); this.out.gain.value = .9; this.out.connect(comp);
     const len = c.sampleRate * 1.6, ir = c.createBuffer(2, len, c.sampleRate); // eco de salão sintético
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
@@ -2115,7 +2122,7 @@ const SFX = { // receitas sintetizadas (s = motor, p = variação de tom)
 for (const h of SIM.HERO_IDS) for (const k of SIM.SLOTS) SFX[k + '_' + h] = SFX[k === 'w' ? 'q' : k]; SFX.slash = SFX.eshot; // reserva sintetizada das chaves novas
 const music = { // trilha gravada, em laço
   el: null,
-  vol() { return sound.music && sound.on && !document.hidden ? .45 : 0; },
+  vol() { return sound.music && !document.hidden ? .45 * sound.volMus : 0; }, // a música não depende dos efeitos: dá para ouvir só a trilha
   start() { if (this.el) return; this.el = new Audio('som/trilha.mp3'); this.el.loop = true; this.set(); },
   set() { const e = this.el; if (!e) return; e.volume = this.vol(); if (e.volume) e.play().catch(() => {}); else e.pause(); },
 };
@@ -2262,6 +2269,7 @@ function renderBg(decor = true) {
   for (const [P, col] of [[SPAWN, '200,50,40'], [BASE, '70,170,240']]) { const rg = c.createRadialGradient(P.x, P.y, 20, P.x, P.y, 190); rg.addColorStop(0, `rgba(${col},.35)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; circle(c, P.x, P.y, 190); c.fill(); }
   if (!A.forte0) { drawBasePad(c, SPAWN.x, SPAWN.y, 92, '216,87,77'); drawBasePad(c, BASE.x, BASE.y, 100, '79,179,232'); }
   for (const S of SOCKETS) { // plataformas: comum, colina (+alcance) e altar (+dano)
+    if (S.bonus) { const col = S.bonus === 'hill' ? '255,205,110' : '190,115,255', rg = c.createRadialGradient(S.x, S.y, 10, S.x, S.y, 66); rg.addColorStop(0, `rgba(${col},.75)`); rg.addColorStop(.55, `rgba(${col},.3)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; c.beginPath(); c.ellipse(S.x, S.y, 66, 50, 0, 0, Math.PI * 2); c.fill(); } // brilho no chão: dourado na colina, roxo no altar (as mesmas cores do painel da torre)
     const im = A['base' + ({ hill: 1, altar: 2 }[S.bonus] || 0)]; if (!im) { drawPlinth(c, S.x, S.y); continue; }
     const P = S.bonus === 'hill' ? 100 : 80; c.drawImage(im, S.x - P / 2, S.y - P * (S.bonus === 'hill' ? .5 : .53), P, P);
   }
@@ -3166,7 +3174,7 @@ function statRows(type, S, N) {
 function godInfo() { // como está o covil agora
   const m = g.neutrals.find(m => ENEMIES[m.type].god);
   if (m) { const E = ENEMIES[m.type]; return `<h3>Covil: ${E.name}</h3><p class="muted"><b>Mitologia ${E.god.myth}.</b> ${E.god.lore}</p><p class="muted"><b>Poder:</b> ${E.god.powTxt}</p><p class="muted"><b>Prêmio:</b> ${E.neutral.txt}.</p>`; }
-  const t = Math.max(0, Math.ceil(g.godAt - g.t)); return `<h3>Covil vazio</h3><p class="muted">Um deus desperta em ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${g.godNext ? ' (' + ENEMIES[g.godNext].name + ')' : ''}. Quem o derrubar ganha um poder permanente. Sozinho, só lá pelos 10 minutos.</p>`;
+  const t = Math.max(0, Math.ceil(g.godAt - g.t)); return `<h3>Covil vazio</h3><p class="muted">Um deus desperta em ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${g.godNext ? ' (' + ENEMIES[g.godNext].name + ')' : ''}. Quem o derrubar ganha um poder permanente. Sozinho, enfrente-o depois dos 10 minutos de partida.</p>`;
 }
 const wavePreview = () => wavePrev() + `<div id="covil">${godInfo()}</div>`;
 function wavePrev() {
@@ -3404,24 +3412,31 @@ function useAbility(k, fromKey) { // habilidade com alvo: entra no modo de mira 
   const h = g.hero; if (h.dead || h[k + 'cd'] > 0.35 || g.state !== 'play') return; // um pouco antes da hora a regra guarda o pedido
   if (!SIM.AIMED(SIM.heroStats(h)[k])) { SIM.cast(g, k); aiming = false; refresh(); return; }
   if (quick && fromKey && hover) { SIM.cast(g, k, hover.x, hover.y); faceTo(hover.x, hover.y); aiming = false; refresh(); return; } // lançamento rápido
+  if (release && fromKey) { aiming = k; relKey = k; buildType = null; selSock = null; amode = false; refresh(); return; } // lançar ao soltar: mira enquanto a tecla está apertada
   aiming = aiming === k ? false : k; buildType = null; selSock = null; amode = false; refresh();
 }
-let quick = store.get('quick', false);
+let quick = store.get('quick', false), release = store.get('release', false);
 for (const k of ['q', 'w', 'r']) $('#b-' + k).onclick = () => { sound.wake(); useAbility(k); };
 $('#b-wave').onclick = () => { sound.wake(); SIM.callWave(g); refresh(); };
 $('#b-pause').onclick = () => { paused = !paused; $('#b-pause').setAttribute('aria-pressed', String(paused)); $('#b-pause').textContent = paused ? 'Continuar' : 'Pausar'; };
 $('#b-speed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('#b-speed').textContent = `Velocidade ${speed}×`; };
-const soundLabel = () => { $('#b-sound').setAttribute('aria-pressed', String(sound.on)); $('#b-sound').textContent = sound.on ? 'Som ligado' : 'Som desligado'; $('#b-music').setAttribute('aria-pressed', String(sound.music)); $('#b-music').textContent = sound.music ? 'Música ligada' : 'Música desligada'; };
+const soundLabel = () => { $('#b-sound').setAttribute('aria-pressed', String(sound.on)); $('#b-sound').textContent = sound.on ? 'Efeitos ligados' : 'Efeitos desligados'; $('#b-music').setAttribute('aria-pressed', String(sound.music)); $('#b-music').textContent = sound.music ? 'Música ligada' : 'Música desligada'; };
 $('#b-sound').onclick = () => { sound.on = !sound.on; sound.wake(); store.set('sound', sound.on); soundLabel(); music.set(); };
 const SOM_NOME = { sentinel: 'Sentinela', lance: 'Lança Celeste', cannon: 'Canhão de Cerco', boom: 'Explosão', glacial: 'Obelisco Glacial', storm: 'Pilar Tempestuoso', freeze: 'Congelar', hit: 'Impacto', kill: 'Inimigo morto', coin: 'Moeda', buy: 'Compra na loja', build: 'Construir', upgrade: 'Melhorar torre', wave: 'Início da rodada', leak: 'Inimigo passou', eshot: 'Tiro inimigo', slash: 'Golpe de espada', down: 'Herói caiu', lvl: 'Subiu de nível', heal: 'Cura', camp: 'Acampamento', }; for (const h of SIM.HERO_IDS) for (const k of SIM.SLOTS) SOM_NOME[k + '_' + h] = SIM.HEROES[h].name + ': ' + k.toUpperCase();
 $('#b-sons').onclick = () => { sound.wake(); const L = $('#d-sons-list'); if (!L.children.length) for (const k in SOM_NOME) { const b = document.createElement('button'); b.textContent = SOM_NOME[k]; b.onclick = () => sound.play(k, true); L.append(b); } $('#d-sons-st').textContent = Object.keys(sound.buf).length + ' sons gravados carregados; trilha ' + (music.el && !music.el.error && music.el.readyState > 1 ? 'carregada' : 'ainda não carregou'); $('#d-sons').showModal(); };
 $('#b-music').onclick = () => { sound.music = !sound.music; sound.wake(); store.set('music', sound.music); soundLabel(); music.set(); };
 soundLabel();
+{ // volumes: música e efeitos separados, guardados neste navegador
+  const vm = $('#vol-mus'), vs = $('#vol-sfx'); vm.value = Math.round(sound.volMus * 100); vs.value = Math.round(sound.volSfx * 100);
+  vm.oninput = () => { sound.volMus = vm.value / 100; store.set('volMus', sound.volMus); sound.wake(); music.set(); };
+  vs.oninput = () => { sound.volSfx = vs.value / 100; store.set('volSfx', sound.volSfx); sound.wake(); if (sound.master) sound.master.gain.value = sound.volSfx; };
+  vs.onchange = () => sound.play('coin', true); // ao soltar, uma amostra no volume escolhido
+}
 
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
 const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
   talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'u'], sell: ['Vender torre', 's'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', ' '], speed: ['Velocidade', 'f'],
-  center: ['Centralizar no campeão', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
+  center: ['Centralizar no campeão (segure para manter)', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
 const KEY_FIXED = new Set(['escape', 'enter', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 let KEYS = {};
 function keysLoad() { const saved = store.get('keys', {}) || {}; KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = typeof saved[a] === 'string' && saved[a] && !KEY_FIXED.has(saved[a]) ? saved[a] : d; }
@@ -3430,6 +3445,16 @@ const keyName = k => k === ' ' ? 'Espaço' : k.length === 1 ? k.toUpperCase() : 
 const keyAct = k => Object.keys(KEYS).find(a => KEYS[a] === k);
 const keyOf = ev => { const m = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || ''); return m ? m[1] : (ev.key || '').toLowerCase(); }; // a tecla física: Shift+1 continua sendo 1
 const comAtalho = ev => ev.ctrlKey || ev.altKey || ev.metaKey; // Ctrl/Alt/Cmd + tecla é do navegador (salvar, recarregar...), não do jogo
+const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R mudou de tecla: R, livre, continua lançando ela
+// conjuntos prontos de teclas: partem do padrão e trocam só o que está listado (ações que não existirem nesta versão ficam de fora)
+const KEY_PRESETS = {
+  atual: {},
+  proposto: { r: 'e', stop: 's', sell: 'x', upgrade: 'd', center: ' ', pause: 'p' }, // tudo do combate ao alcance da mão esquerda parada em Q W E / A S D
+  canhoto: { q: 'p', w: 'o', r: 'i', amove: 'l', stop: 'k', upgrade: 'j', sell: '.', center: ' ', pause: 'q', follow: 't', shop: 'n', buy: 'h', talent: 'y', wave: 'b', speed: 'g', mini: 'm', t1: '0', t2: '9', t3: '8', t4: '7', t5: '6' }, // mouse na mão esquerda, teclado na direita
+};
+function keysPreset(id) { KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = d; for (const [a, k] of Object.entries(KEY_PRESETS[id] || {})) if (a in KEY_DEF) KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
+const presetAtivo = () => Object.keys(KEY_PRESETS).find(id => Object.entries(KEY_DEF).every(([a, [, d]]) => KEYS[a] === (a in KEY_PRESETS[id] ? KEY_PRESETS[id][a] : d)));
+let centerHeld = false, sellArm = null, relKey = null; // câmera presa enquanto a tecla de centralizar está apertada; venda esperando a confirmação; habilidade esperando soltar a tecla
 const kb = a => `<kbd>${esc(keyName(KEYS[a]))}</kbd>`;
 function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a troca
   for (const k of SIM.SLOTS) { const el = $('#b-' + k + ' kbd'); if (el) el.textContent = keyName(KEYS[k]); }
@@ -3437,11 +3462,11 @@ function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a 
   const sk = $('#b-shopi kbd'); if (sk) sk.textContent = keyName(KEYS.shop); const tk = $('#b-talent kbd'); if (tk) tk.textContent = keyName(KEYS.talent);
   const P = document.querySelectorAll('p.keys');
   if (P[0]) P[0].innerHTML = `${kb('q')} ${kb('w')} ${kb('r')} habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. ${leftMove ? 'Clique no chão' : 'Botão direito no chão'} para mover o campeão; parado, ele ataca sozinho. ${kb('amove')} + clique: anda atacando o que aparecer.`;
-  if (P[1]) P[1].innerHTML = `${kb('t1')}–${kb('t5')} torres · ${kb('upgrade')} melhorar (e consertar) · ${kb('sell')} vender · ${kb('wave')} próxima rodada · ${kb('speed')} velocidade · ${kb('pause')} pausa · <kbd>Esc</kbd> cancela · botão direito move o campeão · arraste para mover o mapa, roda do mouse ou pinça para zoom · ${kb('center')} centraliza no campeão · ${kb('follow')} câmera segue o campeão · ${kb('mini')} minimapa · ${kb('shop')} loja · ${kb('talent')} talento`;
+  if (P[1]) P[1].innerHTML = `${kb('t1')}–${kb('t5')} torres · ${kb('upgrade')} melhorar (e consertar) · ${kb('sell')} ${kb('sell')} vender · ${kb('wave')} próxima rodada · ${kb('speed')} velocidade · ${kb('pause')} pausa · <kbd>Esc</kbd> cancela · botão direito move o campeão · arraste para mover o mapa, roda do mouse ou pinça para zoom · ${kb('center')} centraliza no campeão (segurando, a câmera fica nele) · ${kb('follow')} câmera segue o campeão · ${kb('mini')} minimapa · ${kb('shop')} loja · ${kb('talent')} talento`;
 }
 let leftMove = store.get('leftMove', true), keyWait = null;
 function cfgRender() {
-  $('#cfg-left').checked = leftMove; $('#cfg-quick').checked = quick; $('#cfg-follow').checked = follow; $('#cfg-edge').checked = edgeScroll;
+  $('#cfg-left').checked = leftMove; $('#cfg-quick').checked = quick; $('#cfg-release').checked = release; const pa = presetAtivo(); $('#cfg-presets').querySelectorAll('[data-preset]').forEach(b => { b.classList.toggle('primary', b.dataset.preset === pa); b.setAttribute('aria-pressed', String(b.dataset.preset === pa)); b.onclick = () => { keysPreset(b.dataset.preset); cfgRender(); }; }); $('#cfg-follow').checked = follow; $('#cfg-edge').checked = edgeScroll;
   $('#cfg-keys').innerHTML = Object.entries(KEY_DEF).map(([a, [name]]) => `<button data-key="${a}" class="${keyWait === a ? 'wait' : ''}"><span>${esc(name)}</span>${keyWait === a ? '<kbd>aperte…</kbd>' : kb(a)}</button>`).join('');
   $('#cfg-keys').querySelectorAll('[data-key]').forEach(b => b.onclick = () => { keyWait = keyWait === b.dataset.key ? null : b.dataset.key; cfgRender(); });
 }
@@ -3455,16 +3480,17 @@ $('#b-cfg').onclick = () => { $('#opts').open = false; keyWait = null; cfgRender
 $('#d-cfg').addEventListener('close', () => { keyWait = null; });
 $('#cfg-left').onchange = e => { leftMove = e.target.checked; store.set('leftMove', leftMove); keysShow(); };
 $('#cfg-quick').onchange = e => { quick = e.target.checked; store.set('quick', quick); };
+$('#cfg-release').onchange = e => { release = e.target.checked; store.set('release', release); };
 $('#cfg-follow').onchange = e => setFollow(e.target.checked);
 $('#cfg-edge').onchange = e => { edgeScroll = e.target.checked; store.set('edge', edgeScroll); };
-$('#cfg-reset').onclick = () => { store.set('keys', {}); keysLoad(); leftMove = true; store.set('leftMove', true); quick = false; store.set('quick', false); setFollow(false, true); edgeScroll = true; store.set('edge', true); keysShow(); cfgRender(); };
+$('#cfg-reset').onclick = () => { store.set('keys', {}); keysLoad(); leftMove = true; store.set('leftMove', true); quick = false; store.set('quick', false); release = false; store.set('release', false); setFollow(false, true); edgeScroll = true; store.set('edge', true); keysShow(); cfgRender(); };
 document.addEventListener('keydown', ev => {
   if (document.querySelector('dialog[open]') || /^(input|textarea|select)$/i.test(ev.target.tagName || '')) return; // digitando um nome ou com uma janela aberta, as teclas não comandam o jogo
   if (comAtalho(ev)) return;
   if (ev.repeat && !(ev.key || '').startsWith('Arrow')) { if (ev.key === ' ' || keyAct(keyOf(ev))) ev.preventDefault(); return; } // tecla segurada: a ação vale uma vez (só as setas repetem)
   if (!overlay.hidden) { if (ev.key === 'Enter') overlay.querySelector('button.primary')?.click(); return; }
   if (tutPause && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); return $('#tut-ok').click(); } // Enter ou espaço: continuar depois de ler
-  const k = keyOf(ev), a = keyAct(k);
+  const k = keyOf(ev), a = keyActJogo(k);
   if (!modal.hidden) { if (a === 'buy' && $('#m-sug')) return buySuggested(true); if (k === 'escape' || a === 'shop' || a === 'talent') closeModal(); return; }
   if (a === 'shop') return openShop();
   if (a === 'buy') return buySuggested();
@@ -3477,15 +3503,24 @@ document.addEventListener('keydown', ev => {
   else if (a === 'q' || a === 'w' || a === 'r') useAbility(a, true);
   else if (a === 'amove' && !g.hero.dead && g.state === 'play') { amode = !amode; aiming = false; buildType = null; refresh(); } // atacar andando: o próximo clique no chão
   else if (a === 'upgrade' && selected) { if (selected.lvl === 2) fx.push({ k: 'banner', txt: 'Escolha a especialização', sub: 'Neste nível a torre muda de ramo: clique num dos dois no painel da torre.', life: 2.4, max: 2.4 }); else SIM.upgrade(g, selected); refresh(); }
-  else if (a === 'sell' && selected) { SIM.sell(g, selected); selected = null; refresh(); }
+  else if (a === 'sell' && selected) { // vender pede a tecla duas vezes: ninguém perde uma torre por esbarrar
+    const now = performance.now();
+    if (sellArm && sellArm.t === selected && now - sellArm.at < 1500) { sellArm = null; SIM.sell(g, selected); selected = null; }
+    else { sellArm = { t: selected, at: now }; fx.push({ k: 'banner', txt: `Aperte ${keyName(KEYS.sell)} de novo para vender`, sub: sellTxt(selected), life: 1.5, max: 1.5 }); }
+    refresh();
+  }
   else if (k.startsWith('arrow')) { ev.preventDefault(); held.add(k); }
-  else if (a === 'center') centerOn(g.hero.x, g.hero.y);
+  else if (a === 'center') { ev.preventDefault(); centerHeld = true; if (!g.hero.dead) centerOn(g.hero.x, g.hero.y); } // segurando, a câmera fica no campeão
   else if (a === 'follow') setFollow(!follow);
   else if (a === 'mini') showMini = !showMini;
 });
 const held = new Set(); // setas seguradas movem a câmera
-document.addEventListener('keyup', ev => held.delete(ev.key.toLowerCase()));
-addEventListener('blur', () => held.clear());
+document.addEventListener('keyup', ev => {
+  const k = keyOf(ev), a = keyActJogo(k); held.delete((ev.key || '').toLowerCase());
+  if (a === 'center') centerHeld = false;
+  if (relKey && a === relKey) { const r = relKey; relKey = null; if (aiming === r && hover && !document.querySelector('dialog[open]') && modal.hidden) { SIM.cast(g, r, hover.x, hover.y); faceTo(hover.x, hover.y); aiming = false; refresh(); } } // lançar ao soltar
+});
+addEventListener('blur', () => { held.clear(); centerHeld = false; relKey = null; });
 
 const ovSync = () => document.body.classList.toggle('ov', !overlay.hidden); ovSync();
 new MutationObserver(ovSync).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
@@ -3714,7 +3749,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v65'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v68'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4202,30 +4237,30 @@ function t3End() { // fim do 3v3: placar dos seis
 
 /* ---------- assistente das primeiras rodadas (só jogando sozinho ou contra o bot) ---------- */
 // cada dica: o texto, quando ela já está feita (some sozinha), quando faz sentido mostrar e, se for só informativa, quantos segundos fica
-const TUT = [
-  { txt: 'Bem-vindo! Defenda o cristal azul. Comece construindo uma torre: clique numa plataforma de pedra perto do cristal (a que está piscando) e escolha a Sentinela na barra da esquerda, ou aperte 1.', done: () => g.towers.length > 0, mark: true },
-  { txt: 'Agora mova o seu campeão: clique no chão para andar. Clique num inimigo para atacar. Parado, ele ataca sozinho quem chegar perto.', done: () => tut.moved },
-  { txt: 'Os inimigos saem do portal vermelho e seguem as rotas. Cada um que chega ao cristal tira vida do seu Núcleo (barra azul lá em cima).', done: () => g.kills >= 3, when: () => g.wave >= 1, secs: 16 },
-  { txt: 'Use as habilidades: Q, W e R. As de área pedem um clique no mapa: aperte Q e clique onde os inimigos estão juntos.', done: () => g.hero.qcd > 0 || g.hero.wcd > 0 || g.hero.rcd > 0, when: () => g.wave >= 1 && g.enemies.length > 0 },
-  { txt: 'Você já tem ouro para um item! Aperte B para abrir a loja, ou G para comprar direto a peça sugerida (o botão brilhando no painel do campeão).', done: () => g.hero.items.length > 0, when: () => SIM.suggest(g)?.ok },
-  { txt: 'Torres ficam mais fortes: clique numa torre sua e em Melhorar (ou tecla U). Melhorar também conserta a torre.', done: () => g.towers.some(t => t.lvl > 0), when: () => g.towers.length > 0 && g.gold >= 100 },
-  { txt: 'Plataformas que brilham são especiais. A dourada (colina) dá mais alcance e acerta voadores; a roxa (altar) dá mais dano e tiro mais rápido.', done: () => g.towers.some(t => t.bonus), when: () => g.wave >= 2, secs: 16 },
-  { txt: 'Entre as rodadas há um intervalo curto: é a hora de comprar, melhorar torres e voltar ao cristal para curar o campeão.', done: () => false, when: () => g.brk, secs: 10 },
-  { txt: 'Os bichos da mata nascem em lugares sorteados e dão ouro e um bônus permanente. Os que brilham são raros e valem mais. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16 },
-  { txt: 'No covil, no centro do mapa, desperta um deus a cada poucos minutos. Ele é muito forte: sozinho, só lá pelos 10 minutos. Derrubá-lo dá um poder permanente ligado à história dele.', done: () => g.t > 300, when: () => g.t > 150, secs: 14 },
-  { txt: 'Quando aparecer "Novo talento", aperte T e escolha. Pronto, você já sabe o básico. Boa partida!', done: () => false, when: () => g.wave >= 3, secs: 12 },
+const TUT = [ // info: true = dica só para ler (Continuar passa para a próxima); sem info, a dica pede uma ação e fica na tela até ser feita
+  { txt: () => `Bem-vindo! Defenda o cristal azul. Comece construindo uma torre: clique numa plataforma de pedra perto do cristal (a que está piscando) e escolha a Sentinela na barra da esquerda, ou aperte ${keyName(KEYS.t1)}.`, done: () => g.towers.length > 0, mark: true },
+  { txt: () => `Agora mova o seu campeão: ${leftMove ? 'clique no chão' : 'clique com o botão direito no chão'} para andar e clique num inimigo para atacá-lo. Parado, o seu campeão ataca sozinho os inimigos que entram no alcance dele.`, done: () => tut.moved },
+  { txt: 'Os inimigos saem do portal vermelho e seguem as rotas até o cristal. Os soldados das ondas não atacam o seu campeão; já os campeões inimigos lutam com ele e com as suas torres. Cada inimigo que chega ao cristal tira vida do seu Núcleo (barra azul lá em cima).', done: () => g.kills >= 3, when: () => g.wave >= 1, secs: 16, info: true },
+  { txt: () => `Use as habilidades: ${keyName(KEYS.q)}, ${keyName(KEYS.w)} e ${keyName(KEYS.r)}. As de área pedem um clique no mapa: aperte ${keyName(KEYS.q)} e clique onde os inimigos estão juntos.`, done: () => g.hero.qcd > 0 || g.hero.wcd > 0 || g.hero.rcd > 0, when: () => g.wave >= 1 && g.enemies.length > 0 },
+  { txt: () => `Você já tem ouro para um item! Aperte ${keyName(KEYS.shop)} para abrir a loja, ou ${keyName(KEYS.buy)} para comprar direto a peça sugerida (o botão brilhando no painel do campeão).`, done: () => g.hero.items.length > 0, when: () => SIM.suggest(g)?.ok },
+  { txt: () => `Torres ficam mais fortes: clique numa torre sua e em Melhorar (ou tecla ${keyName(KEYS.upgrade)}). Melhorar também conserta a torre.`, done: () => g.towers.some(t => t.lvl > 0), when: () => g.towers.length > 0 && g.gold >= 100 },
+  { txt: 'Algumas plataformas brilham no chão e são especiais. A colina, com brilho dourado, dá mais alcance e acerta inimigos voadores. O altar rúnico, com brilho roxo e cristais nos cantos, dá mais dano e tiro mais rápido.', done: () => g.towers.some(t => t.bonus), when: () => g.wave >= 2, secs: 16, info: true },
+  { txt: 'Entre as rodadas há um intervalo curto: é a hora de comprar, melhorar torres e voltar ao cristal para curar o campeão.', done: () => false, when: () => g.brk, secs: 10, info: true },
+  { txt: 'Os bichos da mata nascem em lugares sorteados e dão ouro e um bônus permanente. Eles só lutam depois de serem atacados. Os que brilham são raros e valem mais. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16, info: true },
+  { txt: 'No covil, no centro do mapa, um deus desperta a cada poucos minutos. Ele é muito forte: para enfrentá-lo sozinho, espere passar dos 10 minutos de partida. Derrotá-lo concede um poder permanente ligado à mitologia dele.', done: () => g.t > 300, when: () => g.t > 150, secs: 14, info: true },
+  { txt: () => `Quando aparecer "Novo talento", aperte ${keyName(KEYS.talent)} e escolha um. Agora você já conhece o básico.`, done: () => false, when: () => g.wave >= 3, secs: 12, info: true },
 ];
-const tut = { i: 0, at: 0, moved: false, shown: -1 }; let tutPause = false; // cada dica nova pausa a partida até a pessoa clicar em Continuar
+const tut = { i: 0, at: 0, moved: false, shown: -1, seen: new Set() }; let tutPause = false; // cada dica nova pausa a partida até a pessoa clicar em Continuar
 function tutOn() { return !store.get('tutDone', false) && !duel.on && !pvp.active && g && !g.team && g.state === 'play' && overlay.hidden && modal.hidden; }
-function tutEnd() { store.set('tutDone', true); $('#tut').hidden = true; tut.shown = -1; tutPause = false; }
+function tutEnd(fim) { store.set('tutDone', true); $('#tut').hidden = true; tut.shown = -1; tutPause = false; if (fim) { fx.push({ k: 'banner', txt: 'Parabéns! Você concluiu o tutorial.', sub: 'Para ver as dicas de novo: Opções > Rever dicas. Boa partida!', life: 4.5, max: 4.5 }); sound.play('wave'); } }
 function tutTick() {
   const box = $('#tut');
   if (!tutOn()) { box.hidden = true; tut.shown = -1; tutPause = false; return; }
   while (tut.i < TUT.length && TUT[tut.i].done()) tut.i++; // o que o jogador já fez sozinho, pula
-  if (tut.i >= TUT.length) return tutEnd();
+  if (tut.i >= TUT.length) return tutEnd(true);
   const T = TUT[tut.i];
   if (T.when && !T.when()) { box.hidden = true; tut.shown = -1; tutPause = false; return; }
-  if (tut.shown !== tut.i) { tut.shown = tut.i; tut.at = time; tutPause = true; $('#tut-txt').textContent = T.txt; box.hidden = false; sound.play('buy'); }
+  if (tut.shown !== tut.i) { const nova = !tut.seen.has(tut.i); tut.seen.add(tut.i); tut.shown = tut.i; tut.at = time; tutPause = nova; $('#tut-txt').textContent = typeof T.txt === 'function' ? T.txt() : T.txt; box.hidden = false; if (nova) sound.play('buy'); } // a mesma dica voltando (ex.: no próximo intervalo) não pausa de novo
   const ok = $('#tut-ok'), lbl = tutPause ? 'Continuar' : 'Entendi', n = `${tut.i + 1} de ${TUT.length}${tutPause ? ' · jogo pausado' : ''}`;
   if (ok.textContent !== lbl) ok.textContent = lbl; if ($('#tut-n').textContent !== n) $('#tut-n').textContent = n;
   if (!tutPause && T.secs && time - tut.at > T.secs) tut.i++;
@@ -4236,9 +4271,9 @@ function tutMark(c) { // a plataforma livre mais perto do cristal pisca enquanto
   if (!best) return; const k = .5 + .5 * Math.sin(time * 5);
   c.save(); c.strokeStyle = `rgba(240,213,140,${.55 + .4 * k})`; c.lineWidth = 4; sockRing(c, best, 2 + 4 * k); c.stroke(); c.restore();
 }
-$('#tut-ok').onclick = () => { if (tutPause) { tutPause = false; tut.at = time; } else { tut.i++; tut.shown = -1; } }; // pausado: Continuar volta ao jogo e a dica fica na tela até ser feita
+$('#tut-ok').onclick = () => { const T = TUT[tut.i]; if (tutPause && !T?.info) { tutPause = false; tut.at = time; } else { tutPause = false; tut.i++; tut.shown = -1; } }; // dica para ler: Continuar já passa para a próxima (não fica a mesma dica na tela, parecendo repetida) // pausado: Continuar volta ao jogo e a dica fica na tela até ser feita
 $('#tut-skip').onclick = tutEnd;
-$('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false }); $('#opts').open = false; };
+$('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false, seen: new Set() }); $('#opts').open = false; };
 document.addEventListener('click', ev => { const o = $('#opts'); if (o.open && !o.contains(ev.target)) o.open = false; }); // o menu Opções fecha ao clicar fora
 
 /* ---------- laço principal ---------- */
@@ -4257,7 +4292,7 @@ function frame(now) {
   const ex = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseX >= innerWidth - EDGE) - (mouseX <= EDGE) : 0, ey = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseY >= innerHeight - EDGE) - (mouseY <= EDGE) : 0;
   suaveEntra(); // a câmera segue o campeão onde ele aparece desenhado
   if (held.size || ex || ey) { const v = wcv.width / cam.z * .7 * dt; cam.x += ((held.has('arrowright') - held.has('arrowleft')) || ex) * v; cam.y += ((held.has('arrowdown') - held.has('arrowup')) || ey) * v; clampCam(); }
-  else if (follow && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
+  else if ((follow || centerHeld) && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
   zoomTick(dt); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
   requestAnimationFrame(frame);
 }
