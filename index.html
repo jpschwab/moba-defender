@@ -394,7 +394,9 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <label class="cfgchk"><input type="checkbox" id="cfg-follow"> Câmera segue o campeão <small>(liga e desliga também pela tecla, padrão Y; arrastar o mapa solta a câmera só enquanto você arrasta)</small></label>
   <label class="cfgchk"><input type="checkbox" id="cfg-edge"> Mouse na borda da tela move a câmera</label>
   <label class="cfgchk"><input type="checkbox" id="cfg-quick"> Mira rápida <small>(a tecla da habilidade lança direto onde está o mouse, sem o segundo clique)</small></label>
+  <label class="cfgchk"><input type="checkbox" id="cfg-release"> Lançar ao soltar a tecla <small>(segure a tecla da habilidade para ver onde ela vai cair e solte para lançar onde está o mouse; a mira rápida, se ligada, tem a vez)</small></label>
   <h4>Teclas <small>clique numa ação e aperte a tecla nova</small></h4>
+  <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="atual">Atual (padrão)</button> <button data-preset="proposto" title="Habilidades em Q W E (R também vale), Espaço segurado prende a câmera no campeão, P pausa, D melhora, X vende, S para">Proposto</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
   <div class="cfgkeys" id="cfg-keys"></div>
   <div class="row"><button id="cfg-reset">Voltar ao padrão</button><button class="primary" onclick="this.closest('dialog').close()">Fechar</button></div></dialog>
 <dialog id="d-sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
@@ -3402,9 +3404,10 @@ function useAbility(k, fromKey) { // habilidade com alvo: entra no modo de mira 
   const h = g.hero; if (h.dead || h[k + 'cd'] > 0.35 || g.state !== 'play') return; // um pouco antes da hora a regra guarda o pedido
   if (!SIM.AIMED(SIM.heroStats(h)[k])) { SIM.cast(g, k); aiming = false; refresh(); return; }
   if (quick && fromKey && hover) { SIM.cast(g, k, hover.x, hover.y); faceTo(hover.x, hover.y); aiming = false; refresh(); return; } // lançamento rápido
+  if (release && fromKey) { aiming = k; relKey = k; buildType = null; selSock = null; amode = false; refresh(); return; } // lançar ao soltar: mira enquanto a tecla está apertada
   aiming = aiming === k ? false : k; buildType = null; selSock = null; amode = false; refresh();
 }
-let quick = store.get('quick', false);
+let quick = store.get('quick', false), release = store.get('release', false);
 for (const k of ['q', 'w', 'r']) $('#b-' + k).onclick = () => { sound.wake(); useAbility(k); };
 $('#b-wave').onclick = () => { sound.wake(); SIM.callWave(g); refresh(); };
 $('#b-pause').onclick = () => { paused = !paused; $('#b-pause').setAttribute('aria-pressed', String(paused)); $('#b-pause').textContent = paused ? 'Continuar' : 'Pausar'; };
@@ -3419,7 +3422,7 @@ soundLabel();
 // teclas: cada ação tem uma tecla, que o jogador troca em Configurações (fica guardada neste navegador)
 const KEY_DEF = { q: ['Habilidade Q', 'q'], w: ['Habilidade W', 'w'], r: ['Habilidade R', 'r'], amove: ['Atacar andando', 'a'], shop: ['Abrir a loja', 'b'], buy: ['Comprar a peça sugerida', 'g'],
   talent: ['Escolher talento', 't'], upgrade: ['Melhorar torre', 'u'], sell: ['Vender torre', 's'], wave: ['Próxima rodada', 'n'], pause: ['Pausar', ' '], speed: ['Velocidade', 'f'],
-  center: ['Centralizar no campeão', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
+  center: ['Centralizar no campeão (segure para manter)', 'c'], follow: ['Câmera segue o campeão', 'y'], mini: ['Minimapa', 'm'], ...Object.fromEntries(ORDER.map((t, i) => ['t' + (i + 1), ['Torre: ' + TOWERS[t].name, String(i + 1)]])) };
 const KEY_FIXED = new Set(['escape', 'enter', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 let KEYS = {};
 function keysLoad() { const saved = store.get('keys', {}) || {}; KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = typeof saved[a] === 'string' && saved[a] && !KEY_FIXED.has(saved[a]) ? saved[a] : d; }
@@ -3428,6 +3431,16 @@ const keyName = k => k === ' ' ? 'Espaço' : k.length === 1 ? k.toUpperCase() : 
 const keyAct = k => Object.keys(KEYS).find(a => KEYS[a] === k);
 const keyOf = ev => { const m = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || ''); return m ? m[1] : (ev.key || '').toLowerCase(); }; // a tecla física: Shift+1 continua sendo 1
 const comAtalho = ev => ev.ctrlKey || ev.altKey || ev.metaKey; // Ctrl/Alt/Cmd + tecla é do navegador (salvar, recarregar...), não do jogo
+const keyActJogo = k => keyAct(k) ?? (k === 'r' && KEYS.r !== 'r' ? 'r' : undefined); // a habilidade R mudou de tecla: R, livre, continua lançando ela
+// conjuntos prontos de teclas: partem do padrão e trocam só o que está listado (ações que não existirem nesta versão ficam de fora)
+const KEY_PRESETS = {
+  atual: {},
+  proposto: { r: 'e', stop: 's', sell: 'x', upgrade: 'd', center: ' ', pause: 'p' }, // tudo do combate ao alcance da mão esquerda parada em Q W E / A S D
+  canhoto: { q: 'p', w: 'o', r: 'i', amove: 'l', stop: 'k', upgrade: 'j', sell: '.', center: ' ', pause: 'q', follow: 't', shop: 'n', buy: 'h', talent: 'y', wave: 'b', speed: 'g', mini: 'm', t1: '0', t2: '9', t3: '8', t4: '7', t5: '6' }, // mouse na mão esquerda, teclado na direita
+};
+function keysPreset(id) { KEYS = {}; for (const [a, [, d]] of Object.entries(KEY_DEF)) KEYS[a] = d; for (const [a, k] of Object.entries(KEY_PRESETS[id] || {})) if (a in KEY_DEF) KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
+const presetAtivo = () => Object.keys(KEY_PRESETS).find(id => Object.entries(KEY_DEF).every(([a, [, d]]) => KEYS[a] === (a in KEY_PRESETS[id] ? KEY_PRESETS[id][a] : d)));
+let centerHeld = false, sellArm = null, relKey = null; // câmera presa enquanto a tecla de centralizar está apertada; venda esperando a confirmação; habilidade esperando soltar a tecla
 const kb = a => `<kbd>${esc(keyName(KEYS[a]))}</kbd>`;
 function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a troca
   for (const k of SIM.SLOTS) { const el = $('#b-' + k + ' kbd'); if (el) el.textContent = keyName(KEYS[k]); }
@@ -3435,11 +3448,11 @@ function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a 
   const sk = $('#b-shopi kbd'); if (sk) sk.textContent = keyName(KEYS.shop); const tk = $('#b-talent kbd'); if (tk) tk.textContent = keyName(KEYS.talent);
   const P = document.querySelectorAll('p.keys');
   if (P[0]) P[0].innerHTML = `${kb('q')} ${kb('w')} ${kb('r')} habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. ${leftMove ? 'Clique no chão' : 'Botão direito no chão'} para mover o campeão; parado, ele ataca sozinho. ${kb('amove')} + clique: anda atacando o que aparecer.`;
-  if (P[1]) P[1].innerHTML = `${kb('t1')}–${kb('t5')} torres · ${kb('upgrade')} melhorar (e consertar) · ${kb('sell')} vender · ${kb('wave')} próxima rodada · ${kb('speed')} velocidade · ${kb('pause')} pausa · <kbd>Esc</kbd> cancela · botão direito move o campeão · arraste para mover o mapa, roda do mouse ou pinça para zoom · ${kb('center')} centraliza no campeão · ${kb('follow')} câmera segue o campeão · ${kb('mini')} minimapa · ${kb('shop')} loja · ${kb('talent')} talento`;
+  if (P[1]) P[1].innerHTML = `${kb('t1')}–${kb('t5')} torres · ${kb('upgrade')} melhorar (e consertar) · ${kb('sell')} ${kb('sell')} vender · ${kb('wave')} próxima rodada · ${kb('speed')} velocidade · ${kb('pause')} pausa · <kbd>Esc</kbd> cancela · botão direito move o campeão · arraste para mover o mapa, roda do mouse ou pinça para zoom · ${kb('center')} centraliza no campeão (segurando, a câmera fica nele) · ${kb('follow')} câmera segue o campeão · ${kb('mini')} minimapa · ${kb('shop')} loja · ${kb('talent')} talento`;
 }
 let leftMove = store.get('leftMove', true), keyWait = null;
 function cfgRender() {
-  $('#cfg-left').checked = leftMove; $('#cfg-quick').checked = quick; $('#cfg-follow').checked = follow; $('#cfg-edge').checked = edgeScroll;
+  $('#cfg-left').checked = leftMove; $('#cfg-quick').checked = quick; $('#cfg-release').checked = release; const pa = presetAtivo(); $('#cfg-presets').querySelectorAll('[data-preset]').forEach(b => { b.classList.toggle('primary', b.dataset.preset === pa); b.setAttribute('aria-pressed', String(b.dataset.preset === pa)); b.onclick = () => { keysPreset(b.dataset.preset); cfgRender(); }; }); $('#cfg-follow').checked = follow; $('#cfg-edge').checked = edgeScroll;
   $('#cfg-keys').innerHTML = Object.entries(KEY_DEF).map(([a, [name]]) => `<button data-key="${a}" class="${keyWait === a ? 'wait' : ''}"><span>${esc(name)}</span>${keyWait === a ? '<kbd>aperte…</kbd>' : kb(a)}</button>`).join('');
   $('#cfg-keys').querySelectorAll('[data-key]').forEach(b => b.onclick = () => { keyWait = keyWait === b.dataset.key ? null : b.dataset.key; cfgRender(); });
 }
@@ -3453,16 +3466,17 @@ $('#b-cfg').onclick = () => { $('#opts').open = false; keyWait = null; cfgRender
 $('#d-cfg').addEventListener('close', () => { keyWait = null; });
 $('#cfg-left').onchange = e => { leftMove = e.target.checked; store.set('leftMove', leftMove); keysShow(); };
 $('#cfg-quick').onchange = e => { quick = e.target.checked; store.set('quick', quick); };
+$('#cfg-release').onchange = e => { release = e.target.checked; store.set('release', release); };
 $('#cfg-follow').onchange = e => setFollow(e.target.checked);
 $('#cfg-edge').onchange = e => { edgeScroll = e.target.checked; store.set('edge', edgeScroll); };
-$('#cfg-reset').onclick = () => { store.set('keys', {}); keysLoad(); leftMove = true; store.set('leftMove', true); quick = false; store.set('quick', false); setFollow(false, true); edgeScroll = true; store.set('edge', true); keysShow(); cfgRender(); };
+$('#cfg-reset').onclick = () => { store.set('keys', {}); keysLoad(); leftMove = true; store.set('leftMove', true); quick = false; store.set('quick', false); release = false; store.set('release', false); setFollow(false, true); edgeScroll = true; store.set('edge', true); keysShow(); cfgRender(); };
 document.addEventListener('keydown', ev => {
   if (document.querySelector('dialog[open]') || /^(input|textarea|select)$/i.test(ev.target.tagName || '')) return; // digitando um nome ou com uma janela aberta, as teclas não comandam o jogo
   if (comAtalho(ev)) return;
   if (ev.repeat && !(ev.key || '').startsWith('Arrow')) { if (ev.key === ' ' || keyAct(keyOf(ev))) ev.preventDefault(); return; } // tecla segurada: a ação vale uma vez (só as setas repetem)
   if (!overlay.hidden) { if (ev.key === 'Enter') overlay.querySelector('button.primary')?.click(); return; }
   if (tutPause && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); return $('#tut-ok').click(); } // Enter ou espaço: continuar depois de ler
-  const k = keyOf(ev), a = keyAct(k);
+  const k = keyOf(ev), a = keyActJogo(k);
   if (!modal.hidden) { if (a === 'buy' && $('#m-sug')) return buySuggested(true); if (k === 'escape' || a === 'shop' || a === 'talent') closeModal(); return; }
   if (a === 'shop') return openShop();
   if (a === 'buy') return buySuggested();
@@ -3475,15 +3489,24 @@ document.addEventListener('keydown', ev => {
   else if (a === 'q' || a === 'w' || a === 'r') useAbility(a, true);
   else if (a === 'amove' && !g.hero.dead && g.state === 'play') { amode = !amode; aiming = false; buildType = null; refresh(); } // atacar andando: o próximo clique no chão
   else if (a === 'upgrade' && selected) { if (selected.lvl === 2) fx.push({ k: 'banner', txt: 'Escolha a especialização', sub: 'Neste nível a torre muda de ramo: clique num dos dois no painel da torre.', life: 2.4, max: 2.4 }); else SIM.upgrade(g, selected); refresh(); }
-  else if (a === 'sell' && selected) { SIM.sell(g, selected); selected = null; refresh(); }
+  else if (a === 'sell' && selected) { // vender pede a tecla duas vezes: ninguém perde uma torre por esbarrar
+    const now = performance.now();
+    if (sellArm && sellArm.t === selected && now - sellArm.at < 1500) { sellArm = null; SIM.sell(g, selected); selected = null; }
+    else { sellArm = { t: selected, at: now }; fx.push({ k: 'banner', txt: `Aperte ${keyName(KEYS.sell)} de novo para vender`, sub: sellTxt(selected), life: 1.5, max: 1.5 }); }
+    refresh();
+  }
   else if (k.startsWith('arrow')) { ev.preventDefault(); held.add(k); }
-  else if (a === 'center') centerOn(g.hero.x, g.hero.y);
+  else if (a === 'center') { ev.preventDefault(); centerHeld = true; if (!g.hero.dead) centerOn(g.hero.x, g.hero.y); } // segurando, a câmera fica no campeão
   else if (a === 'follow') setFollow(!follow);
   else if (a === 'mini') showMini = !showMini;
 });
 const held = new Set(); // setas seguradas movem a câmera
-document.addEventListener('keyup', ev => held.delete(ev.key.toLowerCase()));
-addEventListener('blur', () => held.clear());
+document.addEventListener('keyup', ev => {
+  const k = keyOf(ev), a = keyActJogo(k); held.delete((ev.key || '').toLowerCase());
+  if (a === 'center') centerHeld = false;
+  if (relKey && a === relKey) { const r = relKey; relKey = null; if (aiming === r && hover && !document.querySelector('dialog[open]') && modal.hidden) { SIM.cast(g, r, hover.x, hover.y); faceTo(hover.x, hover.y); aiming = false; refresh(); } } // lançar ao soltar
+});
+addEventListener('blur', () => { held.clear(); centerHeld = false; relKey = null; });
 
 const ovSync = () => document.body.classList.toggle('ov', !overlay.hidden); ovSync();
 new MutationObserver(ovSync).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
@@ -3712,7 +3735,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v64'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v66'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -3939,9 +3962,31 @@ function duelStep(dt) { if (duel.t3) return t3Step(dt); // anda a partida em pas
       delete duel.mine[T - 60]; delete duel.theirs[T];
       if (T % 30 === 0) duelHash(T);
     }
-    SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
+    suaveAntes(); SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
   }
 }
+/* suavização do online: a partida anda em passos de 1/30 s, mais lentos que os quadros da tela. Para o movimento não andar em degraus,
+   o desenho (e a câmera que segue) mostra cada unidade entre o passo anterior e o atual. A troca vale só durante o desenho e é desfeita
+   logo depois, com os números exatos: a regra, os comandos e a conferência entre os computadores continuam vendo as posições de verdade. */
+const suave = { prev: new Map(), salvo: [] };
+function suaveLista() { // campeões, soldados, bichos e tiros de todos os times (sem repetir)
+  const S = new Set(); if (!duel.on || !duel.M) return S;
+  for (const V of duel.M.views || []) { S.add(V.hero); for (const L of [V.allies, V.neutrals, V.shots]) for (const u of L || []) S.add(u); }
+  return S;
+}
+function suaveAntes() { suaveSai(); suave.prev.clear(); for (const u of suaveLista()) suave.prev.set(u, [u.x, u.y, u.t]); } // antes de cada passo: guarda onde cada um estava
+function suaveEntra() {
+  suaveSai(); if (!duel.on || !suave.prev.size) return;
+  const a = Math.max(0, Math.min(1, duel.acc / TICK)); if (a >= 1) return;
+  for (const u of suaveLista()) {
+    const p = suave.prev.get(u); if (!p) continue; // nasceu agora: aparece onde está
+    const salvo = [u, u.x, u.y, 't' in u, u.t]; let mudou = false;
+    if (typeof u.x === 'number' && typeof p[0] === 'number') { const dx = u.x - p[0], dy = u.y - p[1]; if (dx * dx + dy * dy < 200 * 200) { u.x = p[0] + dx * a; u.y = p[1] + dy * a; mudou = true; } } // salto, investida ou renascer: sem deslizar
+    if (u.dur && typeof u.t === 'number' && typeof p[2] === 'number') { u.t = p[2] + (u.t - p[2]) * a; mudou = true; } // bala de canhão: o quanto do voo já fez
+    if (mudou) suave.salvo.push(salvo);
+  }
+}
+function suaveSai() { for (const [u, x, y, temT, t] of suave.salvo) { u.x = x; u.y = y; if (temT) u.t = t; } suave.salvo.length = 0; } // devolve os números exatos
 function duelPacket(s) { // cada pacote repete os comandos que o outro lado ainda não confirmou (no máximo 4 s): se um se perder, o seguinte cobre
   const f = Math.max(0, duel.foeAck + 1, s - 59), c = {}; for (let t = f; t <= s; t++) if (duel.mine[t]) c[t] = duel.mine[t];
   const m = { t: s, f, a: duel.got, c }; if (duel.hashOut) { m.h = duel.hashOut; duel.hashOut = null; } duelSendFast(m); duel.lastPkt = performance.now();
@@ -4155,7 +4200,7 @@ function t3Step(dt, oculta) { // oculta: a aba está escondida e o passo vem de 
       for (const x of t3.turns[T] || []) if (Array.isArray(x) && Number.isInteger(x[0])) duelExec(x[1], duel.M.views[x[0]]);
       if (T % 30 === 0) { duelHash(T); t3.hash[T] = duel.hash[T]; duel.hashOut = null; if (t3.host) t3.hashOut = [T, t3.hash[T]]; else t3Compare(); delete t3.hash[T - 600]; }
     }
-    SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
+    suaveAntes(); SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
   }
 }
 let ocultaT = 0; setInterval(() => { // aba escondida: o navegador para os quadros; a partida 3v3 online segue por aqui para não travar os outros
@@ -4231,9 +4276,10 @@ function frame(now) {
   } else if (!overlay.hidden) time += dt * .3;
   else if (tutPause) time += dt; // pausado pela dica: a plataforma indicada continua piscando
   const ex = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseX >= innerWidth - EDGE) - (mouseX <= EDGE) : 0, ey = edgeScroll && mouseIn && !drag && overlay.hidden && modal.hidden && !document.querySelector('dialog[open]') ? (mouseY >= innerHeight - EDGE) - (mouseY <= EDGE) : 0;
+  suaveEntra(); // a câmera segue o campeão onde ele aparece desenhado
   if (held.size || ex || ey) { const v = wcv.width / cam.z * .7 * dt; cam.x += ((held.has('arrowright') - held.has('arrowleft')) || ex) * v; cam.y += ((held.has('arrowdown') - held.has('arrowup')) || ey) * v; clampCam(); }
-  else if (follow && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
-  zoomTick(dt); hoverUpdate(); drain(); draw(); hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
+  else if ((follow || centerHeld) && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
+  zoomTick(dt); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
   requestAnimationFrame(frame);
 }
 if (document.fonts) document.fonts.ready.then(resize);
