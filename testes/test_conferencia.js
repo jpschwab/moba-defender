@@ -17,11 +17,12 @@ async function abre(b) {
   await p.goto(URL0); await p.waitForTimeout(1000);
   return { p, erros };
 }
-// duelo local: os dois campeões viram bots no turno 1 (como comando, igual nas duas páginas) (compram, constroem, caçam, lançam habilidades), para a partida ter de tudo
+// duelo local: os dois campeões viram bots desde o começo (igual nas duas páginas: compram, constroem, caçam, lançam habilidades), para a partida ter de tudo.
+// No duelo 1v1 o comando ['bot'] vindo da rede é recusado (v82), então o teste liga os bots direto.
 const duelo = p => p.evaluate(() => {
   store.set('tutDone', true); duelReset(); duel.host = true; pvp.foeP = { hero: 'kesh' }; duelBegin({ d: 2, a: 'kaela', b: 'kesh', s: 7 });
   Object.defineProperty(duel, 'got', { get: () => 1e9, set() { } }); overlay.hidden = true; try { tutEnd(); } catch { }
-  duel.M.b.seat = duel.M.r.seat = 0; duel.mine[1] = [['bot']]; duel.theirs[1] = [['bot']]; // seat: o bot foi feito para o 3v3 e usa o lugar na mesa
+  duel.M.b.seat = duel.M.r.seat = 0; duel.M.b.bot = duel.M.r.bot = true; // seat: o bot foi feito para o 3v3 e usa o lugar na mesa
 });
 const tres = p => p.evaluate(() => {
   store.set('tutDone', true); t3.host = true; t3.links = [];
@@ -100,6 +101,11 @@ async function desencontro(b, nome, monta, ate, t3) {
       check(`[${nome}] sem erros nas páginas`, !erros.flat().length, erros.flat().join(' | '));
       await A.p.close(); await B.p.close();
       await desencontro(b, nome, monta, Math.ceil((Number(process.env.DESENCONTRO) || 1800) / 30) * 30, t3); // num turno de conferência (múltiplo de 30), com torres já construídas
+    }
+    { // duelo 1v1: o comando ['bot'] vindo do outro computador é recusado (antes virava bot e a partida travava com erro a cada passo)
+      const D = await abre(b); await D.p.evaluate(() => { store.set('tutDone', true); duelReset(); duel.host = true; pvp.foeP = { hero: 'kesh' }; duelBegin({ d: 2, a: 'kaela', b: 'kesh', s: 7 }); Object.defineProperty(duel, 'got', { get: () => 1e9, set() { } }); overlay.hidden = true; });
+      const r = await D.p.evaluate(() => { paused = true; const V = duel.M.r; duelExec(['bot'], V); let err = null; try { for (let i = 0; i < 120; i++) SIM.stepDuel(duel.M, TICK); } catch (e) { err = String(e); } return { bot: !!V.bot, err }; });
+      check('[duelo] comando "bot" vindo da rede é recusado e a partida segue', !r.bot && !r.err, JSON.stringify(r)); await D.p.close();
     }
   } catch (e) { check('rodou até o fim', false, String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }
   await b.close();
