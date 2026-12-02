@@ -25,7 +25,7 @@ body {
   background: linear-gradient(180deg, #fff3c9, #c8a45a 70%, #8a6a2c); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .stats { display: flex; gap: 22px; align-items: center; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 .stat { display: flex; flex-direction: column; gap: 3px; line-height: 1.1; }
-.stat small { font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.stat small { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
 .stat b { font-size: 19px; font-weight: 600; }
 .stat.gold b { color: var(--gold-2); }
 .corebar { width: 150px; height: 10px; border: 1px solid #3c5a6a; background: #0a161d; border-radius: 2px; overflow: hidden; }
@@ -37,7 +37,10 @@ button {
   transition: border-color .15s, filter .15s;
 }
 button:hover:not(:disabled) { border-color: var(--gold-2); filter: brightness(1.15); }
-button:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--gold-2); outline-offset: -3px; } /* por dentro: o recorte dos cantos (clip-path) cortava o contorno de fora */
+button.primary:focus-visible { outline-color: #1a1006; }
+summary:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.opts > summary:focus-visible { outline-offset: -3px; }
 button:disabled { opacity: .4; cursor: not-allowed; }
 dialog { background: #14181f; color: inherit; border: 1px solid var(--gold-2); border-radius: 10px; max-width: min(440px, 92vw); }
 dialog::backdrop { background: rgba(0, 0, 0, .55); }
@@ -162,7 +165,7 @@ button[aria-pressed="true"] { border-color: var(--gold-2); box-shadow: inset 0 0
 .tbtn canvas { width: 52px; height: 52px; }
 .tbtn .nm { font-weight: 600; font-size: 12.5px; line-height: 1.2; }
 .tbtn .cs { font-size: 12px; color: var(--gold-2); font-variant-numeric: tabular-nums; }
-.tbtn.poor .cs { color: var(--red); }
+.tbtn.poor .cs { color: #f07a6e; } /* vermelho mais claro: lê bem no fundo do botão */
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; font-variant-numeric: tabular-nums; margin: 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; text-align: right; }
@@ -184,11 +187,11 @@ button[aria-pressed="true"] { border-color: var(--gold-2); box-shadow: inset 0 0
 .tp .acts { grid-template-columns: 1fr; } /* Melhorar em cima, Vender embaixo: o texto do custo cabe inteiro */
 .wave-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .wave-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.tag { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); color: var(--muted); white-space: nowrap; border: 1px solid var(--line); }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--panel-2); color: var(--muted); white-space: nowrap; border: 1px solid var(--line); }
 .tag.warn { background: #3a1916; color: #f2a08e; border-color: #6a2a24; }
 .lanes { display: flex; gap: 6px; flex-wrap: wrap; }
 .keys { font-size: 11.5px; color: var(--muted); line-height: 1.7; margin: 0; }
-kbd { font: inherit; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel-2); color: var(--fg); }
+kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel-2); color: var(--fg); }
 .inv { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .inv .slot { aspect-ratio: 1; padding: 3px; display: grid; place-items: center; background: #0a141b; border-color: var(--line); }
 .inv .slot img, .item img { width: 100%; height: 100%; object-fit: contain; }
@@ -216,7 +219,7 @@ kbd { font: inherit; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--
 .talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 30%; display: block; }
 .talrow { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 3px; } .talrow img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-gold); }
 #covil { margin-top: 8px; border-top: 1px solid rgba(255,233,160,.2); padding-top: 6px; } #covil p { margin: 3px 0; }
-.talent .god { font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
+.talent .god { color: color-mix(in srgb, var(--gc) 78%, #fff); font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
 .talent .favor { font-style: normal; font-size: 12.5px; color: #ffe9a0; border-top: 1px solid rgba(255,233,160,.25); padding-top: 6px; }
 .modal .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 /* bestiário e consulta de talentos */
@@ -233,7 +236,7 @@ kbd { font: inherit; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--
 .bcard dt { color: var(--muted); } .bcard dd { margin: 0; }
 .bcard .btxt { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; margin: 2px 0 0; }
 .bcard .btxt b { color: var(--gold-2); font-weight: 600; }
-.bcard.oculto { opacity: .75; } .bcard.oculto .bnm { color: var(--muted); }
+.bcard.oculto canvas { opacity: .75; } .bcard.oculto .bnm { color: var(--muted); }
 .tlist { display: flex; flex-direction: column; gap: 8px; }
 .tline { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--tcol); border-radius: 6px; }
 .tline img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; grid-row: span 3; }
@@ -291,7 +294,7 @@ button.primary { background: linear-gradient(180deg, #f2d690, #b88a3c 60%, #8a65
 .pick canvas { width: 84px; height: 84px; border-radius: 0; border: 2px solid #2c5470; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 .pick[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--rune), 0 0 26px rgba(57,208,216,.3); background: linear-gradient(180deg, #143247, #0a1a26); }
 .pick[aria-pressed="true"] canvas { border-color: var(--rune); }
-.tag.role { font-family: var(--hud); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 10.5px; }
+.tag.role { font-family: var(--hud); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 11px; }
 .role-tanque { background: #22364a; color: #9fd0ff; border-color: #3a6a90; } .role-mago, .role-maga { background: #2e1f4a; color: #c9a8ff; border-color: #5a3f90; }
 .role-atirador, .role-atiradora { background: #4a2e14; color: #ffc68a; border-color: #8a5a28; } .role-suporte { background: #173a24; color: #a8f0b4; border-color: #2f7046; }
 .role-assassina, .role-assassino { background: #4a1616; color: #ff9a8e; border-color: #8a2e2a; }
@@ -312,7 +315,7 @@ button.primary { background: linear-gradient(180deg, #f2d690, #b88a3c 60%, #8a65
   .hud { position: fixed; top: 0; left: 0; right: 0; z-index: 20; padding: 5px 12px; gap: 6px 18px; flex-wrap: nowrap;
     background: linear-gradient(180deg, rgba(5,12,19,.94), rgba(5,12,19,.78)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px)); }
   .brand { font-size: 19px; letter-spacing: .1em; } .brand small { display: none; } .emb { width: 32px; height: 32px; }
-  .stats { gap: 16px; flex-wrap: nowrap; } .stat b { font-size: 19px; } .stat small { font-size: 9.5px; } .corebar { width: 130px; }
+  .stats { gap: 16px; flex-wrap: nowrap; } .stat b { font-size: 19px; } .stat small { font-size: 11px; } .corebar { width: 130px; }
   .controls { flex-wrap: nowrap; gap: 6px; } .controls button { padding: 5px 9px; font-size: 13px; white-space: nowrap; }
   .pvpbar { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(980px, calc(100vw - 340px)); margin: 0; padding: 6px 10px; background: rgba(20,14,22,.9); }
   .dock { position: fixed; left: 8px; bottom: 8px; right: calc(20vw + 22px); z-index: 20; display: flex; gap: 8px; align-items: flex-end; pointer-events: none; }
@@ -328,7 +331,7 @@ button.primary { background: linear-gradient(180deg, #f2d690, #b88a3c 60%, #8a65
   .ab .cd { font-size: 20px; }
   .inv { grid-template-columns: repeat(6, 32px); gap: 4px; }
   .herobtns button { padding: 4px 6px; font-size: 12px; }
-  .perks { font-size: 10.5px; max-height: 2.9em; overflow: hidden; }
+  .perks { font-size: 11px; max-height: 2.9em; overflow: hidden; }
   .shop { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .tbtn { padding: 4px 3px; gap: 1px; } .tbtn canvas { width: 38px; height: 38px; } .tbtn .nm { font-size: 11px; } .tbtn .cs { font-size: 11px; }
   #info { position: fixed; top: 52px; right: 8px; width: 280px; max-height: calc(100dvh - 20vw * .625 - 90px); overflow-y: auto; z-index: 20; padding: 8px 10px; background: rgba(8,16,24,.9); }
@@ -343,28 +346,28 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 @media (min-width: 900px) and (min-height: 560px) {
   .hud { padding: 3px 10px; gap: 4px 14px; }
   .emb { width: 26px; height: 26px; } .brand { font-size: 15px; }
-  .stat small { font-size: 8.5px; letter-spacing: .14em; } .stat b { font-size: 15px; } .stats { gap: 12px; } .corebar { width: 110px; height: 8px; }
+  .stat small { font-size: 11px; letter-spacing: .1em; } .stat b { font-size: 15px; } .stats { gap: 12px; } .corebar { width: 110px; height: 8px; }
   .controls button { padding: 3px 8px; font-size: 11.5px; letter-spacing: .02em; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
-  .pvpbar { top: 38px; padding: 4px 8px; font-size: 12px; } .packs button { padding: 3px 7px; font-size: 11px; } .packs button small { display: none; }
+  .pvpbar { top: 42px; padding: 4px 8px; font-size: 12px; } .packs button { padding: 3px 7px; font-size: 11px; } .packs button small { display: none; }
   .dock { left: 0; right: 0; bottom: 4px; margin-inline: auto; width: fit-content; transform: none; display: block; }
   .dock > .panel:first-child { width: auto; display: grid; grid-template-columns: auto auto auto; grid-template-areas: "champ ab inv" "champ ab btn"; gap: 4px 10px; align-items: center; padding: 6px 10px; }
-  .champ { grid-area: champ; grid-template-columns: 44px 118px; gap: 7px; } .portrait { width: 44px; height: 44px; border-width: 1.5px; }
-  .champ .nm { font-size: 12.5px; } .champ .sub { font-size: 10px; line-height: 1.25; } .bar { height: 5px; margin-top: 3px; }
+  .champ { grid-area: champ; grid-template-columns: 44px 142px; gap: 7px; } .portrait { width: 44px; height: 44px; border-width: 1.5px; }
+  .champ .nm { font-size: 12.5px; } .champ .sub { font-size: 11px; line-height: 1.25; } .bar { height: 5px; margin-top: 3px; }
   .abilities { grid-area: ab; grid-template-columns: repeat(4, 40px); gap: 4px; }
-  .ab kbd, .abp kbd { font-size: 9px; padding: 0 3px; left: 2px; top: 2px; } .ab .cd { font-size: 15px; }
+  .ab kbd, .abp kbd { font-size: 11px; padding: 0 3px; left: 2px; top: 2px; } .ab .cd { font-size: 15px; }
   .inv { grid-area: inv; grid-template-columns: repeat(6, 24px); gap: 3px; } .inv .slot { padding: 1px; }
-  .herobtns { grid-area: btn; grid-template-columns: 1fr 1fr; gap: 3px; } .herobtns button { padding: 2px 5px; font-size: 10.5px; }
+  .herobtns { grid-area: btn; grid-template-columns: 1fr 1fr; gap: 3px; } .herobtns button { padding: 2px 5px; font-size: 11px; }
   .herobtns button kbd { display: none; }
   .perks { display: none; }
-  .dock .shopwrap { position: fixed; left: 6px; top: 50%; transform: translateY(-50%); width: 74px; max-width: none; padding: 5px; }
+  .dock .shopwrap { position: fixed; left: 6px; top: 50%; transform: translateY(-50%); width: 86px; max-width: none; padding: 5px; }
   .shop { grid-template-columns: 1fr; gap: 4px; }
-  .tbtn { padding: 3px 2px; } .tbtn canvas { width: 30px; height: 30px; } .tbtn .nm { font-size: 9.5px; line-height: 1.1; } .tbtn .cs { font-size: 10px; }
-  #info { top: 38px; width: 230px; padding: 6px 8px; max-height: calc(100dvh - 16vw * .625 - 70px); }
+  .tbtn { padding: 3px 2px; } .tbtn canvas { width: 30px; height: 30px; } .tbtn .nm { font-size: 11px; line-height: 1.1; } .tbtn .cs { font-size: 11px; }
+  #info { top: 42px; width: 230px; padding: 6px 8px; max-height: calc(100dvh - 16vw * .625 - 70px); }
   #info h3 { font-size: 12.5px; } #info p, #info .kv, #info .wave-list { font-size: 11px; } #info button { font-size: 11px; padding: 3px 6px; }
-  .tag { font-size: 9.5px; padding: 0 5px; }
+  .tag { font-size: 11px; padding: 0 5px; }
   .panel::before { width: 16px; height: 16px; }
 }
-@media (min-width: 900px) and (max-width: 1250px) and (min-height: 560px) { .champ { grid-template-columns: 40px 96px; } .portrait { width: 40px; height: 40px; } }
+@media (min-width: 900px) and (max-width: 1250px) and (min-height: 560px) { .champ { grid-template-columns: 40px 124px; } .portrait { width: 40px; height: 40px; } }
 
 /* ===== loja de itens ===== */
 .shopcard { max-width: 1060px !important; gap: 10px !important; padding: 14px !important; }
@@ -382,7 +385,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 .igrid { display: grid; grid-template-columns: repeat(auto-fill, 58px); gap: 5px; }
 .icell { width: 58px; padding: 3px 2px 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; position: relative; background: #0a1822; border: 1px solid #23465c; clip-path: none; }
 .icell img { width: 44px; height: 44px; object-fit: contain; } .icell span { font-family: var(--hud); font-weight: 700; font-size: 12px; color: var(--gold-2); }
-.icell.poor span { color: #b06a60; } .icell.poor img { filter: saturate(.55) brightness(.8); }
+.icell.poor span { color: #c4766a; } .icell.poor img { filter: saturate(.55) brightness(.8); }
 .icell.sel { outline: 2px solid var(--rune); } .icell.sug { box-shadow: 0 0 12px rgba(240,213,140,.7); border-color: var(--gold-2); }
 .icell .own { position: absolute; top: 1px; right: 3px; font-style: normal; color: var(--good); font-weight: 700; font-size: 12px; }
 .idetail { padding: 10px; background: rgba(8,16,24,.9); border: 1px solid #23465c; display: flex; flex-direction: column; gap: 6px; }
@@ -393,11 +396,12 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 .sugbtn { grid-column: 1 / -1; display: flex !important; align-items: center; gap: 6px; padding: 2px 6px !important; }
 .sugbtn[hidden] { display: none !important; }
 .sugbtn img { width: 22px; height: 22px; } .sugbtn span { font-family: var(--hud); font-weight: 700; color: var(--gold-2); }
-.sugbtn::before { content: 'Sugerido'; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sugbtn::before { content: 'Sugerido'; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sugbtn.ready { border-color: var(--gold-2); animation: chama 1.1s ease-in-out infinite; } .sugbtn.ready::before { content: 'Comprar (G)'; color: var(--gold-2); }
 .dock > .panel:first-child { clip-path: none; }
 .ab span, .abp span { box-shadow: 0 6px 18px rgba(0,0,0,.6); }
 .ab:hover, .ab:focus-visible, .abp:hover, .abp:focus-visible { z-index: 40; filter: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* só para leitores de tela */
 </style>
 
 <div class="app">
@@ -441,7 +445,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   <p class="cfgpre" id="cfg-presets">Conjuntos prontos: <button data-preset="padrao" title="Habilidades em Q W E (R também vale), Espaço segurado acompanha o campeão, P pausa, D melhora, X vende, S para">Padrão (Q W E)</button> <button data-preset="antigo" title="O mapa de antes: habilidades em Q W R, Espaço pausa, C centraliza, U melhora, S vende, H para">Antigo (Q W R)</button> <button data-preset="canhoto" title="Para quem usa o mouse com a mão esquerda: habilidades em P O I, comandos em L K J, torres em 0 9 8 7 6">Canhoto</button></p>
   <div class="cfgkeys" id="cfg-keys"></div>
   <div class="row"><button id="cfg-reset">Voltar ao padrão</button><button class="primary" onclick="this.closest('dialog').close()">Fechar</button></div></dialog>
-<dialog id="d-sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
+<dialog id="d-sons" aria-label="Ouvir os sons"><p>Toque para ouvir cada som do jogo.</p><div id="d-sons-list"></div><p><small id="d-sons-st"></small></p><button onclick="this.closest('dialog').close()">Fechar</button></dialog>
 
   <div class="pvpbar" id="pvpbar" hidden>
     <div class="foe"><span class="vs">Contra</span> <b id="foe-nick"></b> <span id="foe-hero"></span><div class="corebar foebar"><i id="foe-core"></i></div><span id="foe-txt"></span></div><span id="net" class="net" hidden title="Ping: tempo de ida e volta de um recado entre os dois computadores"></span>
@@ -449,14 +453,14 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
   </div>
   <div class="board" id="board">
     <canvas id="cv3" hidden></canvas>
-    <canvas id="cv" aria-label="Arena"></canvas>
+    <canvas id="cv" role="img" aria-label="Arena: o mapa da partida. No canto de baixo fica o minimapa; clicar nele leva a câmera para lá (o minimapa pode ser escondido, e a tecla de centralizar leva a câmera ao campeão; veja as teclas em Opções › Configurações)."></canvas>
     <div class="overlay" id="overlay"></div>
   </div>
 
   <section class="dock">
     <div class="panel">
       <div class="champ">
-        <canvas class="portrait" id="portrait" width="128" height="128"></canvas>
+        <canvas class="portrait" id="portrait" width="128" height="128" aria-hidden="true"></canvas>
         <div>
           <div class="nm" id="h-name">Kaela</div>
           <div class="sub" id="h-lvl">Guardiã da Aurora · nível 1</div>
@@ -466,10 +470,10 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
         </div>
       </div>
       <div class="abilities">
-        <div class="abp" tabindex="0"><canvas class="ic" id="p-ic" width="96" height="96"></canvas><kbd>P</kbd><b id="p-name">Passiva</b><span id="p-desc"></span></div>
-        <button class="ab" id="b-q"><canvas class="ic" id="q-ic" width="96" height="96"></canvas><kbd>Q</kbd><b id="q-name">Q</b><span id="q-desc"></span><div class="cd" id="q-cd"></div></button>
-        <button class="ab" id="b-w"><canvas class="ic" id="w-ic" width="96" height="96"></canvas><kbd>W</kbd><b id="w-name">W</b><span id="w-desc"></span><div class="cd" id="w-cd"></div></button>
-        <button class="ab" id="b-r"><canvas class="ic" id="r-ic" width="96" height="96"></canvas><kbd>R</kbd><b id="r-name">R</b><span id="r-desc"></span><div class="cd" id="r-cd"></div></button>
+        <div class="abp" tabindex="0" role="img" aria-label="Passiva" aria-describedby="p-desc"><canvas class="ic" id="p-ic" width="96" height="96" aria-hidden="true"></canvas><kbd>P</kbd><b id="p-name">Passiva</b><span id="p-desc"></span></div>
+        <button class="ab" id="b-q" aria-label="Habilidade Q" aria-describedby="q-desc"><canvas class="ic" id="q-ic" width="96" height="96" aria-hidden="true"></canvas><kbd>Q</kbd><b id="q-name">Q</b><span id="q-desc"></span><div class="cd" id="q-cd"></div></button>
+        <button class="ab" id="b-w" aria-label="Habilidade W" aria-describedby="w-desc"><canvas class="ic" id="w-ic" width="96" height="96" aria-hidden="true"></canvas><kbd>W</kbd><b id="w-name">W</b><span id="w-desc"></span><div class="cd" id="w-cd"></div></button>
+        <button class="ab" id="b-r" aria-label="Habilidade R" aria-describedby="r-desc"><canvas class="ic" id="r-ic" width="96" height="96" aria-hidden="true"></canvas><kbd>R</kbd><b id="r-name">R</b><span id="r-desc"></span><div class="cd" id="r-cd"></div></button>
       </div>
       <p class="passive" id="h-pas"></p>
       <div class="inv" id="inv"></div>
@@ -486,6 +490,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
 </div>
 <div class="modal" id="modal" hidden></div>
 <div class="deadmsg" id="deadmsg" hidden></div>
+<div class="sr-only" id="anuncio" aria-live="polite" aria-atomic="true"></div>
 <div class="tut" id="tut" hidden role="status" aria-live="polite"><img src="arte/emblema.png" alt=""><div><b>Assistente</b><p id="tut-txt"></p><div class="row"><button id="tut-ok" class="primary">Entendi</button><button id="tut-skip">Pular dicas</button><small id="tut-n"></small></div></div></div>
 
 <script id="sim">
@@ -3053,7 +3058,7 @@ function draw() {
     const fg = ctx.createLinearGradient(0, 0, 0, cv.height * .3); fg.addColorStop(0, 'rgba(14,26,34,.55)'); fg.addColorStop(1, 'rgba(14,26,34,0)'); ctx.fillStyle = fg; ctx.fillRect(0, 0, cv.width, cv.height * .3);
   }
   const u = cv.width / 1280; ctx.setTransform(u, 0, 0, u, 0, 0); // camada fixa da tela
-  for (const f of fx) if (f.k === 'banner') drawBanner(ctx, f);
+  for (const f of fx) if (f.k === 'banner') { if (!f.lido) { f.lido = true; anuncia(f.sub ? `${f.txt}. ${f.sub}` : f.txt); } drawBanner(ctx, f); }
   if (g.runeT > 0) {
     ctx.font = '700 14px Cinzel, serif'; ctx.textAlign = 'left'; const t = `Bênção Rúnica · torres +25% de dano · ${Math.ceil(g.runeT)}s`, w = ctx.measureText(t).width;
     ctx.fillStyle = 'rgba(8,14,20,.75)'; ctx.fillRect(12, 12, w + 20, 28); ctx.strokeStyle = '#c8a45a'; ctx.strokeRect(12.5, 12.5, w + 19, 27); ctx.fillStyle = '#ffe9a0'; ctx.fillText(t, 22, 31);
@@ -3372,7 +3377,7 @@ function hudUpdate() {
   document.body.classList.toggle('lowhp', !h.dead && g.state === 'play' && h.hp / S.hp < .3);
   { const dm = $('#deadmsg'), show = h.dead && g.state === 'play'; dm.hidden = !show; if (show) { const t = `${D.name} caiu<small>volta em ${Math.max(1, Math.ceil(h.respawn))} s</small>`; if (dm.innerHTML !== t) dm.innerHTML = t; } }
   set('#h-name', D.name); set('#h-lvl', `${D.title} · nível ${h.lvl}`); for (const k of SIM.SLOTS) set('#' + k + '-name', D[k].name);
-  if ($('#h-pas').dataset.h !== h.id + VFX_N()) { $('#h-pas').dataset.h = h.id + VFX_N(); $('#p-name').textContent = D.passive.name; $('#p-desc').textContent = `Passiva, ${D.passive.name}: ${D.passive.desc}`; abilityIcons(h.id); }
+  if ($('#h-pas').dataset.h !== h.id + VFX_N()) { $('#h-pas').dataset.h = h.id + VFX_N(); $('#p-name').textContent = D.passive.name; $('#p-desc').textContent = `Passiva, ${D.passive.name}: ${D.passive.desc}`; $('.abp').setAttribute('aria-label', `Passiva: ${D.passive.name}`); abilityIcons(h.id); }
   set('#h-hp', h.dead ? `Caída · renasce em ${Math.ceil(h.respawn)}s` : `Vida ${Math.ceil(h.hp)}/${S.hp}`);
   $('#h-hpbar').style.width = (h.hp / S.hp * 100) + '%';
   $('#h-xp').style.width = (h.lvl >= SIM.MAX_LVL ? 100 : h.xp / SIM.xpTo(h.lvl) * 100) + '%';
@@ -3381,7 +3386,7 @@ function hudUpdate() {
     const AB = $('#b-' + k); if (cd > 0) AB._cd = true; else if (AB._cd && !h.dead) { AB._cd = false; AB.classList.remove('ready'); void AB.offsetWidth; AB.classList.add('ready'); } // voltou: brilha
     const txt = h.dead ? '' : cd > 0 ? Math.ceil(cd) : ''; if (el.textContent !== String(txt)) el.textContent = txt;
   }
-  for (const k of SIM.SLOTS) { set('#' + k + '-desc', `${D[k].name}: ${D[k].desc(S[k])}. Recarga ${Math.round(S[k].cd)}s.`); $('#b-' + k).setAttribute('aria-pressed', String(aiming === k)); }
+  for (const k of SIM.SLOTS) { set('#' + k + '-desc', `${D[k].name}: ${D[k].desc(S[k])}. Recarga ${Math.round(S[k].cd)}s.`); const AB = $('#b-' + k), nome = `${D[k].name}, tecla ${AB.querySelector('kbd').textContent}`; AB.setAttribute('aria-pressed', String(aiming === k)); if (AB.getAttribute('aria-label') !== nome) AB.setAttribute('aria-label', nome); }
 }
 
 function screenAt(ev) { const r = cv.getBoundingClientRect(); return { sx: (ev.clientX - r.left) * cv.width / r.width, sy: (ev.clientY - r.top) * cv.height / r.height }; }
@@ -3465,18 +3470,36 @@ cv.addEventListener('pointerup', ev => {
 
 const modal = $('#modal');
 const itemImg = id => `<img src="arte/itens/${id}.png" alt="" onerror="this.style.visibility='hidden'">`;
-function closeModal() { modal.hidden = true; modal.innerHTML = ''; refresh(true); }
+function closeModal() { const v = modalVolta; modalVolta = null; modal.hidden = true; modal.innerHTML = ''; refresh(true); voltaFoco(v); }
+/* acessibilidade: a janela guarda quem a abriu e devolve o foco ao fechar; se quem abriu sumiu (item do menu Opções, que fecha), o foco vai para o botão Opções */
+let modalVolta = null;
+function voltaFoco(el) { if (!el) return; if (el.isConnected && el.checkVisibility()) return el.focus(); const s = $('#opts > summary'); if ($('#opts').contains(el) && s.checkVisibility()) s.focus(); }
+modal.addEventListener('focusin', ev => { if (ev.relatedTarget && !modal.contains(ev.relatedTarget)) modalVolta = ev.relatedTarget; });
+modal.addEventListener('keydown', ev => { // Tab e Shift+Tab dão a volta dentro da janela, sem cair no jogo atrás
+  if (ev.key !== 'Tab') return; const f = [...modal.querySelectorAll('button:not(:disabled), input, select, [tabindex]:not([tabindex="-1"])')].filter(e => e.checkVisibility()); if (!f.length) return;
+  const i = f.indexOf(document.activeElement); if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); } else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+});
+for (const d of document.querySelectorAll('dialog')) { // as janelas nativas já devolvem o foco; só falta o caso do menu Opções, que fecha ao abrir a janela
+  let quem = null; d.addEventListener('focusin', ev => { if (ev.relatedTarget && !d.contains(ev.relatedTarget)) quem = ev.relatedTarget; });
+  d.addEventListener('close', () => { const q = quem; quem = null; setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !a.checkVisibility()) voltaFoco(q); }); });
+}
+let anuncioT = 0, anuncioFila = [];
+function anuncia(txt) { // repete os avisos grandes da tela numa região escondida que o leitor de tela lê (aria-live)
+  if (!txt) return; anuncioFila.push(txt); clearTimeout(anuncioT);
+  anuncioT = setTimeout(() => { const el = $('#anuncio'); el.textContent = ''; const t = anuncioFila.join(' · '); anuncioFila = []; requestAnimationFrame(() => { el.textContent = t; }); }, 120);
+}
 let shopSel = null;
 function openShop(sel) { // loja no estilo MOBA: itens por nível, detalhe com a receita, caminho sugerido da função
   if (g.state === 'won' || g.state === 'lost') return;
   sound.wake(); const h = g.hero, I = SIM.ITEMS, sg = SIM.suggest(g), D = SIM.HEROES[h.id], path = SIM.BUILDS[SIM.roleKey(h)] || [];
   if (typeof sel === 'string' && I[sel]) shopSel = sel; if (!I[shopSel]) shopSel = sg?.id || 'espada';
   const plan = id => SIM.buyPlan(g, id), name = id => esc(I[id].name);
-  const cell = id => { const P = plan(id); return `<button class="icell${id === shopSel ? ' sel' : ''}${sg?.id === id ? ' sug' : ''}${P.ok ? '' : ' poor'}" data-it="${id}" title="${name(id)}">${itemImg(id)}<span>${P.cost}</span>${h.items.includes(id) ? '<i class="own" aria-label="no inventário">✓</i>' : ''}</button>`; };
-  const mini = id => `<button class="mini${SIM.owns(h, id) ? ' have' : ''}${id === shopSel ? ' sel' : ''}" data-it="${id}" title="${name(id)} · ${I[id].cost}">${itemImg(id)}</button>`;
+  const cell = id => { const P = plan(id); return `<button class="icell${id === shopSel ? ' sel' : ''}${sg?.id === id ? ' sug' : ''}${P.ok ? '' : ' poor'}" data-it="${id}" title="${name(id)}" aria-label="${name(id)}, ${P.cost} de ouro${h.items.includes(id) ? ', no inventário' : ''}">${itemImg(id)}<span aria-hidden="true">${P.cost}</span>${h.items.includes(id) ? '<i class="own" aria-label="no inventário">✓</i>' : ''}</button>`; };
+  const mini = id => `<button class="mini${SIM.owns(h, id) ? ' have' : ''}${id === shopSel ? ' sel' : ''}" data-it="${id}" title="${name(id)} · ${I[id].cost}" aria-label="${name(id)}, ${I[id].cost} de ouro">${itemImg(id)}</button>`;
   const tree = id => `<div class="node">${mini(id)}${I[id].from ? `<div class="kids">${I[id].from.map(tree).join('')}</div>` : ''}</div>`;
   const S = I[shopSel], P = plan(shopSel), why = !P.ok ? (P.dup ? 'Você já tem este lendário: o efeito único não soma.' : P.slots > SIM.ITEM_SLOTS ? 'Inventário cheio: venda um item.' : `Faltam ${P.cost - g.gold} de ouro.`) : '';
-  modal.innerHTML = `<div class="card shopcard" role="dialog" aria-label="Loja de itens">
+  const fo = !modal.hidden && modal.contains(document.activeElement) ? document.activeElement : null, foSel = fo?.id ? '#' + fo.id : fo?.dataset.it ? `.${fo.classList[0]}[data-it="${fo.dataset.it}"]` : null;
+  modal.innerHTML = `<div class="card shopcard" role="dialog" aria-modal="true" aria-label="Loja de itens">
     <div class="shophead"><h2>Loja</h2><span class="sub">Ouro <b class="gold">${g.gold}</b> · espaços ${h.items.length}/${SIM.ITEM_SLOTS}${pvp.active ? '' : ' · jogo pausado'}</span><button class="primary" id="m-close">Voltar <kbd>Esc</kbd></button></div>
     <div class="sugrow"><span class="lbl">Caminho de ${esc(D.role)}</span>${path.map(id => `<button class="mini${SIM.owns(h, id) ? ' have' : ''}${sg?.target === id ? ' next' : ''}" data-it="${id}" title="${name(id)}">${itemImg(id)}</button>`).join('<i class="arr">›</i>')}
       ${sg ? `<span class="nextbuy">Sugerido agora: <b>${name(sg.id)}</b> (${sg.cost})${sg.id !== sg.target ? `, peça de ${name(sg.target)}` : ''} ${sg.ok ? `<button class="primary" id="m-sug">Comprar ${kb('buy')}</button>` : ''}</span>` : '<span class="nextbuy">Caminho completo!</span>'}</div>
@@ -3498,7 +3521,7 @@ function openShop(sel) { // loja no estilo MOBA: itens por nível, detalhe com a
   modal.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => { SIM.sellItem(g, +b.dataset.sell); sound.play('coin'); openShop(); });
   $('#m-buy').onclick = () => { if (SIM.buyItem(g, shopSel)) { drain(); openShop(SIM.suggest(g)?.id); } };
   if ($('#m-sug')) $('#m-sug').onclick = () => buySuggested(true);
-  $('#m-close').onclick = closeModal; $('#m-close').focus();
+  $('#m-close').onclick = closeModal; const fq = foSel && modal.querySelector(foSel); (fq && !fq.disabled ? fq : $('#m-close')).focus();
 }
 function buySuggested(fromShop) { const sg = SIM.suggest(g); if (!sg?.ok || !SIM.buyItem(g, sg.id)) return false; drain(); if (fromShop) openShop(SIM.suggest(g)?.id); return true; }
 let sugT = 0;
@@ -3508,15 +3531,15 @@ function sugUpdate() { // botão de compra rápida da próxima peça sugerida (b
   if (!sg) { b.hidden = true; return; } b.hidden = false;
   const key = sg.id + sg.ok + sg.cost; if (b.dataset.k === key) return; b.dataset.k = key;
   b.innerHTML = `${itemImg(sg.id)}<span>${sg.cost}</span>`; b.classList.toggle('ready', sg.ok);
-  b.title = `${sg.ok ? 'Comprar' : 'Próxima compra sugerida'}: ${SIM.ITEMS[sg.id].name} (${sg.cost} de ouro)${sg.id !== sg.target ? `, peça de ${SIM.ITEMS[sg.target].name}` : ''}. Tecla G.`;
+  b.title = `${sg.ok ? 'Comprar' : 'Próxima compra sugerida'}: ${SIM.ITEMS[sg.id].name} (${sg.cost} de ouro)${sg.id !== sg.target ? `, peça de ${SIM.ITEMS[sg.target].name}` : ''}. Tecla ${keyName(KEYS.buy)}.`; b.setAttribute('aria-label', b.title);
 }
 function openTalent() {
   const h = g.hero; if (!SIM.talentPending(h) || g.state === 'won' || g.state === 'lost') return;
   sound.wake(); const tier = h.talents.length, D = SIM.HEROES[h.id], nm = T => typeof T.name === 'function' ? T.name(D) : T.name;
-  modal.innerHTML = `<div class="card" role="dialog" aria-label="Escolher talento"><h2>Talento do nível ${(tier + 1) * 3}</h2>
+  modal.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Escolher talento"><h2>Talento do nível ${(tier + 1) * 3}</h2>
     <p class="sub">${D.name} escolhe um aprimoramento permanente. Cada talento é de um deus: com 3 do mesmo deus vem o Favor; com os 6, a Bênção completa.</p>
     <div class="talents">${SIM.TALENTS[tier].map(T => { const G = SIM.GODS[T.god], n = SIM.godCount(h)[T.god], nx = n + 1 >= 6 ? G.full : n + 1 >= 3 && n < 3 ? G.favor : null;
-      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><img class="talimg" src="arte/talentos/${T.id}.jpg" alt="" onerror="this.remove()"><i class="god" style="color:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
+      return `<button class="talent" data-tal="${T.id}" style="border-top: 3px solid ${G.col}"><img class="talimg" src="arte/talentos/${T.id}.jpg" alt="" onerror="this.remove()"><i class="god" style="--gc:${G.col}">${G.name} · ${G.txt} · ${n}/3${n >= 3 ? ' (Favor ativo)' : ''}</i><b>${nm(T)}</b><span>${T.desc(D)}</span>${nx ? `<em class="favor">Com este: ${nx.name} (${nx.desc})</em>` : ''}</button>`; }).join('')}</div>
     <div class="row"><button id="m-close">Escolher depois <kbd>Esc</kbd></button></div></div>`;
   modal.hidden = false;
   modal.querySelectorAll('[data-tal]').forEach(b => b.onclick = () => { SIM.pickTalent(g, b.dataset.tal); drain(); if (!duel.on && SIM.talentPending(g.hero)) openTalent(); else closeModal(); }); // no duelo o talento vale no turno seguinte
@@ -3609,7 +3632,7 @@ function openBest() {
   sound.wake(); $('#opts').open = false;
   const todos = Object.entries(ENEMIES).filter(([, E]) => !E.invader), achados = todos.filter(([t]) => VISTO[t]).length;
   const aba = BEST_ABAS.find(A => A.k === bestAba) || BEST_ABAS[0], lista = todos.filter(([, E]) => aba.f(E));
-  modal.innerHTML = `<div class="card" role="dialog" aria-label="Bestiário"><h2>Bestiário</h2>
+  modal.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Bestiário"><h2>Bestiário</h2>
     <p class="sub">Cada criatura ganha uma ficha quando aparece numa partida. Você já encontrou ${achados} de ${todos.length}.</p>
     <div class="btabs" role="group" aria-label="Grupo de criaturas">${BEST_ABAS.map(A => { const L = todos.filter(([, E]) => A.f(E)); return `<button data-aba="${A.k}" aria-pressed="${A.k === aba.k}">${A.nome} <small>${L.filter(([t]) => VISTO[t]).length}/${L.length}</small></button>`; }).join('')}
       <button id="b-best-todos" class="bcount" aria-pressed="${bestTodos}" title="Revela todas as fichas, mesmo as das criaturas que você ainda não encontrou">${bestTodos ? 'Esconder as não encontradas' : 'Mostrar todos'}</button></div>
@@ -3628,7 +3651,7 @@ function openTalentos() {
   sound.wake(); $('#opts').open = false;
   const h = g.hero, D = SIM.HEROES[h.id], nm = T => typeof T.name === 'function' ? T.name(D) : T.name, cnt = SIM.godCount(h), pend = SIM.talentPending(h);
   const prox = h.talents.length >= SIM.TALENTS.length ? 'Você já tem todos os talentos.' : pend ? 'Há um talento esperando a sua escolha.' : `Próximo talento no nível ${(h.talents.length + 1) * 3}.`;
-  modal.innerHTML = `<div class="card" role="dialog" aria-label="Talentos escolhidos"><h2>Talentos de ${esc(D.name)}</h2>
+  modal.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="Talentos escolhidos"><h2>Talentos de ${esc(D.name)}</h2>
     <p class="sub">${h.talents.length} de ${SIM.TALENTS.length} escolhidos. ${prox}</p>
     ${h.talents.length ? `<div class="tlist">${h.talents.map((id, i) => { const T = SIM.TALENT_BY_ID[id], G = SIM.GODS[T.god];
       return `<div class="tline" style="--tcol:${G.col}"><img src="arte/talentos/${esc(id)}.jpg" alt="" onerror="this.style.visibility='hidden'"><i style="color:${G.col}">Nível ${(i + 1) * 3} · ${esc(G.name)}, ${esc(G.txt)}</i><b>${esc(nm(T))}</b><span>${esc(T.desc(D))}</span></div>`; }).join('')}</div>`
@@ -3724,7 +3747,7 @@ document.addEventListener('keydown', ev => {
   if (document.querySelector('dialog[open]') || /^(input|textarea|select)$/i.test(ev.target.tagName || '')) return; // digitando um nome ou com uma janela aberta, as teclas não comandam o jogo
   if (comAtalho(ev)) return;
   if (ev.repeat && !(ev.key || '').startsWith('Arrow')) { if (ev.key === ' ' || keyAct(keyOf(ev))) ev.preventDefault(); return; } // tecla segurada: a ação vale uma vez (só as setas repetem)
-  if (!overlay.hidden) { if (ev.key === 'Enter') overlay.querySelector('button.primary')?.click(); return; }
+  if (!overlay.hidden) { if (ev.key === 'Enter' && !ev.target.closest?.('button, summary, a')) overlay.querySelector('button.primary')?.click(); return; } // com o foco num botão, o Enter aperta aquele botão
   if (tutPause && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); return $('#tut-ok').click(); } // Enter ou espaço: continuar depois de ler
   const k = keyOf(ev), a = keyActJogo(k);
   if (!modal.hidden) { if (a === 'buy' && $('#m-sug')) return buySuggested(true); if (k === 'escape' || a === 'shop' || a === 'talent') closeModal(); return; }
@@ -3761,7 +3784,7 @@ addEventListener('blur', () => { held.clear(); centerHeld = false; relKey = null
 
 const ovSync = () => document.body.classList.toggle('ov', !overlay.hidden); ovSync();
 new MutationObserver(ovSync).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
-function showOverlay(html) { overlay.innerHTML = `<div class="card">${html}</div>`; overlay.hidden = false; overlay.querySelector('button.primary')?.focus(); }
+function showOverlay(html) { overlay.innerHTML = `<div class="card">${html}</div>`; overlay.hidden = false; overlay.querySelector('button.primary')?.focus(); const h = overlay.querySelector('h2'); if (h) anuncia([h, h.parentElement.querySelector('h2 ~ p')].filter(Boolean).map(e => e.textContent.trim()).join('. ')); }
 const semente = () => Math.floor(Math.random() * 2147483647);
 function newRun(mode = 'classico', mapa = 'normal') {
   useMap(mapa); if (!duel.on) document.body.classList.remove('duel');
@@ -3989,7 +4012,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v78'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v79'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
