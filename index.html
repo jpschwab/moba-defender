@@ -212,6 +212,30 @@ kbd { font: inherit; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--
 .talent .god { font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
 .talent .favor { font-style: normal; font-size: 12.5px; color: #ffe9a0; border-top: 1px solid rgba(255,233,160,.25); padding-top: 6px; }
 .modal .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* bestiário e consulta de talentos */
+.btabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.btabs [aria-pressed="true"] { border-color: var(--gold-2); color: var(--gold-2); background: var(--panel-2); }
+.btabs .bcount { margin-left: auto; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.bcard { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-top: 3px solid var(--bcol, var(--line-gold)); border-radius: 6px; }
+.bcard canvas { width: 84px; height: 84px; grid-row: span 2; border-radius: 6px; background: radial-gradient(circle at 50% 45%, rgba(240,213,140,.12), #05090e 75%); }
+.bcard .bnm { align-self: end; font-family: var(--display); color: var(--gold-2); font-size: 15px; line-height: 1.2; }
+.bcard .bnm .tag { margin-left: 4px; vertical-align: 2px; font-family: inherit; }
+.bcard .btit { align-self: start; color: var(--muted); font-size: 12px; font-style: italic; }
+.bcard dl { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; margin: 0; font-size: 12px; }
+.bcard dt { color: var(--muted); } .bcard dd { margin: 0; }
+.bcard .btxt { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; margin: 2px 0 0; }
+.bcard .btxt b { color: var(--gold-2); font-weight: 600; }
+.bcard.oculto { opacity: .75; } .bcard.oculto .bnm { color: var(--muted); }
+.tlist { display: flex; flex-direction: column; gap: 8px; }
+.tline { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 8px; background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--tcol); border-radius: 6px; }
+.tline img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; grid-row: span 3; }
+.tline b { font-family: var(--display); color: var(--gold-2); font-size: 15px; }
+.tline span { font-size: 13px; line-height: 1.4; }
+.tline i, .fgod i { font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
+.fgods { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.fgod { padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-top: 3px solid var(--tcol); border-radius: 6px; font-size: 12.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
+.fgod .on { color: #ffe9a0; } .fgod .off { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { button, .corebar i { transition: none; } #b-talent { animation: none; } }
 
 /* ===== visual de MOBA: azul do seu time, vermelho da horda, molduras de metal com cantos e brilho rúnico ===== */
@@ -387,6 +411,8 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
         <label class="vol">Música <input type="range" id="vol-mus" min="0" max="100" step="5" aria-label="Volume da música"></label>
         <label class="vol">Efeitos <input type="range" id="vol-sfx" min="0" max="100" step="5" aria-label="Volume dos efeitos"></label>
         <button id="b-cfg">Configurações</button>
+        <button id="b-best" title="Fichas das criaturas que você já encontrou">Bestiário</button>
+        <button id="b-tals" title="Talentos já escolhidos nesta partida e bônus dos patronos">Talentos escolhidos</button>
         <button id="b-tut" title="Mostrar de novo as dicas das primeiras rodadas">Rever dicas</button>
         <button id="b-sons" title="Ouvir cada som do jogo">Ouvir os sons</button>
       </div></details>
@@ -438,7 +464,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
       </div>
       <p class="passive" id="h-pas"></p>
       <div class="inv" id="inv"></div>
-      <div class="herobtns"><button id="b-sug" class="sugbtn" hidden></button><button id="b-shopi">Loja <kbd>B</kbd></button><button id="b-talent" class="primary" hidden>Escolher talento <kbd>T</kbd></button></div>
+      <div class="herobtns"><button id="b-sug" class="sugbtn" hidden></button><button id="b-shopi">Loja <kbd>B</kbd></button><button id="b-talv" title="Ver os talentos já escolhidos e os bônus dos patronos">Talentos</button><button id="b-talent" class="primary" hidden>Escolher talento <kbd>T</kbd></button></div>
       <p class="perks" id="perks"></p>
       <p class="keys"><kbd>Q</kbd> <kbd>W</kbd> <kbd>R</kbd> habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. Clique no chão para mover o campeão; parado, ele ataca sozinho. <kbd>A</kbd> + clique: anda atacando o que aparecer.</p>
     </div>
@@ -2050,6 +2076,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('bastiao.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('bastiao.' + k, JSON.stringify(v)); } catch {} },
 };
+const VISTO = (v => v && typeof v === 'object' ? v : {})(store.get('visto', {})); // bestiário: criaturas que já apareceram numa partida
 
 let heroId = store.get('hero', 'kaela'); if (!SIM.HEROES[heroId]) heroId = 'kaela';
 let nivel = store.get('nivel', 'normal'); if (!SIM.NIVEIS[nivel]) nivel = 'normal'; // dificuldade do Clássico, guardada neste navegador
@@ -3014,6 +3041,7 @@ function smoke(x, y, n, r, col = '80,74,70', al = .4) { for (let i = 0; i < n; i
 const findUnit = id => g.enemies.find(e => e.id === id) || g.neutrals.find(m => m.id === id) || g.mates?.find(V => V.hero.id === id)?.hero;
 const FOE_EV = new Set(['boom', 'lline', 'nova', 'zap', 'frost', 'hit', 'heal', 'ab', 'impact', 'slash', 'pop', 'trap', 'crit', 'revive', 'coreshot', 'build', 'upgrade', 'shot', 'hatk']);
 function drain() {
+  marcaVistos(); // bestiário: anota quem apareceu no mapa
   const foeEv = []; // no duelo e no 3v3: o que os outros fizeram e aparece no mapa; ouro, nível e avisos deles ficam só na tela deles
   for (const V of SIM.viewsOf(g)) if (V !== g) {
     for (const ev of V.events) {
@@ -3437,6 +3465,112 @@ function heroExtras() { // inventário, talentos escolhidos e bônus das caçada
   $('#perks').innerHTML = [stat ? `<b>Atributos:</b> ${stat}` : '', tal.length ? `<span class="talrow">${h.talents.map((id, i) => `<img src="arte/talentos/${id}.jpg" alt="" title="${tal[i]}: ${SIM.TALENT_BY_ID[id].desc(D)}">`).join('')}</span><b>Talentos:</b> ${tal.join(', ')}` : '', deuses.length ? `<b>Deuses:</b> ${deuses.join(' · ')}` : '', fav.length ? `<b>Patronos:</b> ${fav.join(', ')}` : '', hunts.length ? `<b>Caçadas:</b> ${hunts.join(' · ')}` : ''].filter(Boolean).join('<br>');
 }
 
+/* ---------- bestiário: fichas das criaturas que já apareceram (anotadas em VISTO, guardado neste navegador) ---------- */
+function marcaVistos() { // chamado a cada quadro em drain(): só lê quem já está no mapa, não mexe nas regras
+  let novo = false;
+  for (const L of [g.enemies, g.neutrals]) for (const e of L || []) {
+    const t = e.type; if (VISTO[t] || !ENEMIES[t] || ENEMIES[t].invader) continue;
+    VISTO[t] = true; novo = true;
+  }
+  if (novo) store.set('visto', VISTO);
+}
+const BEST_ABAS = [
+  { k: 'ondas', nome: 'Inimigos das ondas', f: E => !E.neutral && !E.god && !E.invader },
+  { k: 'mata', nome: 'Bichos da mata', f: E => E.neutral && !E.god },
+  { k: 'deuses', nome: 'Deuses', f: E => E.god },
+];
+let bestAba = 'ondas', bestTodos = false;
+const porc = v => Math.round(v * 100) + '%';
+function pontosDe(E) { // "ponto forte / ponto fraco" tirado dos números da criatura
+  const forte = [], fraco = [], a = E.armor || 0, r = E.resist || 0;
+  if (E.boss) forte.push('muita vida');
+  if (a > 0) forte.push(`${a >= 0.3 ? 'blindado: ' : ''}corta ${porc(a)} do dano físico`);
+  if (r > 0) forte.push(`corta ${porc(r)} do dano mágico`);
+  if (E.flying) forte.push('voa: o Canhão de Cerco não alcança');
+  if (E.speed >= 70) forte.push('muito rápido');
+  if (E.heal) forte.push('cura os aliados por perto');
+  if (E.split) forte.push(`ao cair, vira ${E.split.n} pedaços`);
+  if (E.champ) forte.push(`para e ataca torres e o campeão${E.champ.splash ? ', em área' : E.champ.range > 120 ? ', de longe' : ''}`);
+  if ((E.lives || 1) > 1 && !E.neutral) forte.push(`se chegar ao Núcleo, tira ${E.lives} vidas`);
+  if (E.neutral && !E.god) forte.push(`bate forte (${E.neutral.dmg} por golpe)`);
+  if (E.god) forte.push('tem um poder próprio (veja acima)');
+  if (a >= 0.3 && a > r) fraco.push('use dano mágico (Obelisco, Pilar) ou a Lança Celeste, que perfura a armadura');
+  else if (r >= 0.3 && r > a) fraco.push('use dano físico (Sentinela, Canhão, Lança)');
+  else if (a && r && a !== r) fraco.push(`defende menos contra dano ${a < r ? 'físico' : 'mágico'}`);
+  if (E.flying) fraco.push('Sentinela, Obelisco, Pilar e Lança acertam');
+  if (E.speed >= 70) fraco.push('pouca vida; desacelere com o Obelisco Glacial');
+  if (E.heal) fraco.push('derrube-o primeiro');
+  if (E.split) fraco.push('dano em área (Canhão, Pilar) limpa os pedaços');
+  if (E.champ || E.boss) fraco.push('a Balista Real causa dano dobrado nele');
+  if (E.neutral && !E.god) fraco.push('fica parado no acampamento: lute com a vida cheia');
+  if (E.god) fraco.push('fica no covil: enfrente-o quando estiver pronto');
+  if (!fraco.length) fraco.push(E.hp <= 25 ? 'pouca vida: cai com qualquer golpe' : 'sem defesa: qualquer torre serve');
+  return { forte: forte.length ? forte.join('; ') : 'nenhum em especial', fraco: fraco.join('; ') };
+}
+function fichaBest(t, E, ver) {
+  if (!ver) return `<div class="bcard oculto"><canvas width="168" height="168" data-best="${esc(t)}" data-sil="1"></canvas><div class="bnm">???</div><div class="btit">Ainda não encontrado</div><p class="btxt">Encontre esta criatura numa partida para revelar a ficha.</p></div>`;
+  const P = pontosDe(E), N = E.neutral, G = E.god, L = [];
+  const cor = G ? `rgb(${G.col})` : E.boss || E.champ ? 'var(--red)' : N ? 'var(--good)' : '';
+  L.push([G ? 'Vida' : 'Vida base', G ? `cerca de ${Math.round(SIM.LAIRT.hp * SIM.LAIRT.solo)} jogando sozinho; cresce com o tempo` : `${E.hp}${N ? '' : ' (cresce a cada rodada)'}`]);
+  L.push(['Velocidade', E.speed ? `${E.speed}` : 'fica parado']);
+  if (E.armor) L.push(['Armadura', `−${porc(E.armor)} de dano físico`]);
+  if (E.resist) L.push(['Resistência', `−${porc(E.resist)} de dano mágico`]);
+  if (E.champ) L.push(['Ataque', `${Math.round(E.champ.dmg)} de dano, alcance ${E.champ.range}`]);
+  else if (N) L.push(['Ataque', `${N.dmg} de dano, alcance ${N.range}`]);
+  L.push(['Recompensa', `${E.bounty} de ouro${N?.gold ? ` (+${N.gold} na caçada)` : ''}`]);
+  if (N) L.push([G ? 'Bênção' : 'Bônus', N.txt]);
+  return `<div class="bcard"${cor ? ` style="--bcol:${cor}"` : ''}><canvas width="168" height="168" data-best="${esc(t)}"></canvas>
+    <div class="bnm">${esc(E.name)}${E.tag ? `<span class="tag${E.boss || E.flying || E.champ ? ' warn' : ''}">${esc(E.tag)}</span>` : ''}</div>
+    ${G ? `<div class="btit">${esc(G.title)} · mitologia ${esc(G.myth)}</div>` : ''}
+    <dl>${L.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${G ? `<p class="btxt"><b>Poder:</b> ${esc(G.powTxt)}</p><p class="btxt"><i>${esc(G.lore)}</i></p>` : ''}
+    <p class="btxt"><b>Ponto forte:</b> ${esc(P.forte)}.<br><b>Ponto fraco:</b> ${esc(P.fraco)}.</p></div>`;
+}
+function desenhaBest() { // retrato de cada ficha; quem ainda não apareceu vira silhueta escura
+  for (const cv2 of modal.querySelectorAll('canvas[data-best]')) {
+    const c = cv2.getContext('2d'), S = cv2.width; portrait(c, cv2.dataset.best, S);
+    if (cv2.dataset.sil) { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#2a3944'; c.fillRect(0, 0, S, S); c.globalCompositeOperation = 'source-over'; }
+  }
+}
+function openBest() {
+  sound.wake(); $('#opts').open = false;
+  const todos = Object.entries(ENEMIES).filter(([, E]) => !E.invader), achados = todos.filter(([t]) => VISTO[t]).length;
+  const aba = BEST_ABAS.find(A => A.k === bestAba) || BEST_ABAS[0], lista = todos.filter(([, E]) => aba.f(E));
+  modal.innerHTML = `<div class="card" role="dialog" aria-label="Bestiário"><h2>Bestiário</h2>
+    <p class="sub">Cada criatura ganha uma ficha quando aparece numa partida. Você já encontrou ${achados} de ${todos.length}.</p>
+    <div class="btabs" role="group" aria-label="Grupo de criaturas">${BEST_ABAS.map(A => { const L = todos.filter(([, E]) => A.f(E)); return `<button data-aba="${A.k}" aria-pressed="${A.k === aba.k}">${A.nome} <small>${L.filter(([t]) => VISTO[t]).length}/${L.length}</small></button>`; }).join('')}
+      <button id="b-best-todos" class="bcount" aria-pressed="${bestTodos}" title="Revela todas as fichas, mesmo as das criaturas que você ainda não encontrou">${bestTodos ? 'Esconder as não encontradas' : 'Mostrar todos'}</button></div>
+    <div class="bgrid">${lista.map(([t, E]) => fichaBest(t, E, bestTodos || VISTO[t])).join('')}</div>
+    <div class="row"><button id="m-close">Fechar <kbd>Esc</kbd></button></div></div>`;
+  modal.hidden = false;
+  modal.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { bestAba = b.dataset.aba; openBest(); modal.querySelector(`[data-aba="${bestAba}"]`)?.focus(); });
+  $('#b-best-todos').onclick = () => { bestTodos = !bestTodos; openBest(); $('#b-best-todos')?.focus(); };
+  $('#m-close').onclick = closeModal; $('#m-close').focus();
+  desenhaBest(); artReady.then(() => { if (!modal.hidden && modal.querySelector('canvas[data-best]')) desenhaBest(); }); // a arte pintada pode chegar depois
+}
+$('#b-best').onclick = openBest;
+
+/* ---------- consulta dos talentos já escolhidos ---------- */
+function openTalentos() {
+  sound.wake(); $('#opts').open = false;
+  const h = g.hero, D = SIM.HEROES[h.id], nm = T => typeof T.name === 'function' ? T.name(D) : T.name, cnt = SIM.godCount(h), pend = SIM.talentPending(h);
+  const prox = h.talents.length >= SIM.TALENTS.length ? 'Você já tem todos os talentos.' : pend ? 'Há um talento esperando a sua escolha.' : `Próximo talento no nível ${(h.talents.length + 1) * 3}.`;
+  modal.innerHTML = `<div class="card" role="dialog" aria-label="Talentos escolhidos"><h2>Talentos de ${esc(D.name)}</h2>
+    <p class="sub">${h.talents.length} de ${SIM.TALENTS.length} escolhidos. ${prox}</p>
+    ${h.talents.length ? `<div class="tlist">${h.talents.map((id, i) => { const T = SIM.TALENT_BY_ID[id], G = SIM.GODS[T.god];
+      return `<div class="tline" style="--tcol:${G.col}"><img src="arte/talentos/${esc(id)}.jpg" alt="" onerror="this.style.visibility='hidden'"><i style="color:${G.col}">Nível ${(i + 1) * 3} · ${esc(G.name)}, ${esc(G.txt)}</i><b>${esc(nm(T))}</b><span>${esc(T.desc(D))}</span></div>`; }).join('')}</div>`
+      : '<p class="sub">Nenhum talento ainda: o primeiro chega no nível 3.</p>'}
+    <h3>Fidelidade aos patronos</h3>
+    <p class="sub">Com 3 talentos do mesmo deus vem o Favor; com os 6, a Bênção completa.</p>
+    <div class="fgods">${SIM.GODS.map((G, i) => { const n = cnt[i], resta = SIM.TALENTS.length - h.talents.length, lv = (X, k) => n >= k ? `<span class="on">Ativo: <b>${esc(X.name)}</b> (${esc(X.desc)})</span>` : `<span class="off">Com ${k}: ${esc(X.name)} (${esc(X.desc)}) · ${n + resta < k ? 'não dá mais nesta partida' : `falta${k - n > 1 ? 'm' : ''} ${k - n}`}</span>`;
+      return `<div class="fgod" style="--tcol:${G.col}"><i style="color:${G.col}">${esc(G.name)} · ${esc(G.txt)} · ${n}/6</i>${lv(G.favor, 3)}${lv(G.full, 6)}</div>`; }).join('')}</div>
+    <div class="row">${pend && g.state !== 'won' && g.state !== 'lost' ? '<button id="m-pick" class="primary">Escolher talento agora</button>' : ''}<button id="m-close">Fechar <kbd>Esc</kbd></button></div></div>`;
+  modal.hidden = false;
+  if ($('#m-pick')) $('#m-pick').onclick = openTalent;
+  $('#m-close').onclick = closeModal; $('#m-close').focus();
+}
+$('#b-tals').onclick = openTalentos; $('#b-talv').onclick = openTalentos;
+
 function useAbility(k, fromKey) { // habilidade com alvo: entra no modo de mira (ou lança no mouse, com a mira rápida); sem alvo: lança na hora
   const h = g.hero; if (h.dead || h[k + 'cd'] > 0.35 || g.state !== 'play') return; // um pouco antes da hora a regra guarda o pedido
   if (!SIM.AIMED(SIM.heroStats(h)[k])) { SIM.cast(g, k); aiming = false; refresh(); return; }
@@ -3781,7 +3915,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v72'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v73'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
