@@ -374,6 +374,7 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
       <div class="stat"><small>Núcleo <span id="s-lives">20/20</span></small><div class="corebar"><i id="s-core" style="width:100%"></i></div></div>
       <div class="stat gold"><small>Ouro</small><b id="s-gold">0</b></div>
       <div class="stat"><small>Rodada</small><b id="s-wave">0</b></div>
+      <div class="stat"><small>Tempo</small><b id="s-time" title="Tempo de partida (para junto com o jogo)">0:00</b></div>
     </div>
     <div class="controls">
       <button id="b-pause" aria-pressed="false" title="Pausar (Espaço)">Pausar</button>
@@ -3239,6 +3240,8 @@ function refresh(force) {
 
 function hudUpdate() {
   const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
+  const T = Math.floor((g.M ? g.M.t : g.t) || 0), dd = n => String(n).padStart(2, '0'); // tempo de partida: o da regra, que para na pausa e acelera com a velocidade
+  set('#s-time', T >= 3600 ? `${Math.floor(T / 3600)}:${dd(Math.floor(T / 60) % 60)}:${dd(T % 60)}` : `${Math.floor(T / 60)}:${dd(T % 60)}`);
   set('#s-lives', `${g.lives}/${g.maxLives}`); set('#s-gold', g.gold); set('#s-wave', g.mode === 'classico' ? `${g.wave}/${g.maxWave}` : g.wave);
   $('#s-core').style.width = (g.lives / g.maxLives * 100) + '%';
   const bw = $('#b-wave'), bonus = SIM.earlyBonus(g), done = g.wave >= g.maxWave || g.state === 'won' || g.state === 'lost';
@@ -3746,7 +3749,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v67'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v68'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
