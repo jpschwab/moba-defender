@@ -1184,8 +1184,8 @@ const SIM = (() => {
   const NIVEIS = {
     facil: { name: 'Fácil', hp: 0.8, gold: 1.15, lives: 25 },
     normal: { name: 'Normal', hp: 1, gold: 1, lives: 20 },
-    dificil: { name: 'Difícil', hp: 1.3, gold: 0.92, lives: 15 },
-    lendario: { name: 'Lendário', hp: 1.65, gold: 0.85, lives: 10 },
+    dificil: { name: 'Difícil', hp: 1.15, gold: 1, lives: 15 },
+    lendario: { name: 'Lendário', hp: 1.3, gold: 1, lives: 10 },
   };
   const nivelDe = g => NIVEIS[g.nivel] || NIVEIS.normal;
   function payRound(g) { // fim da rodada: ouro fixo e, no Survival, juros de 5% do ouro guardado (até 10 × rodada); uma vez por rodada
