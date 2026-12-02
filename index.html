@@ -1457,7 +1457,8 @@ const SIM = (() => {
     if (A.stun) stun(e, A.stun);
     if (A.slow) { e.slow = Math.max(e.slow, A.slow); e.slowT = Math.max(e.slowT, A.slowT || 2); }
     if (A.burn) { e.burn = A.burn; e.burnT = 3; e.burnSrc = h; e.burnG = g; }
-    if (A.knock && e.lane >= 0 && !ENEMIES[e.type].boss) { e.d = Math.max(0, Math.min(LANES[e.lane].len, e.d - (e.dir || 1) * A.knock)); const [x, y] = posAt(LANES[e.lane], e.d); e.x = x; e.y = y; }
+    if (A.knock && e.lane >= 0 && e.off && !ENEMIES[e.type].boss) { const dx = e.x - h.x, dy = e.y - h.y, d = hyp(dx, dy), ux = d > 1 ? dx / d : cos(h.ang), uy = d > 1 ? dy / d : sin(h.ang); e.x = Math.max(20, Math.min(W - 20, e.x + ux * A.knock)); e.y = Math.max(20, Math.min(H - 20, e.y + uy * A.knock)); } // campeão fora da rota: empurrado para longe de quem bateu (ou na direção do golpe, se caiu em cima dele), sem pular de volta para a estrada
+    else if (A.knock && e.lane >= 0 && !ENEMIES[e.type].boss) { e.d = Math.max(0, Math.min(LANES[e.lane].len, e.d - (e.dir || 1) * A.knock)); const [x, y] = posAt(LANES[e.lane], e.d); e.x = x; e.y = y; }
   }
   function repairAround(g, x, y, r, f) { for (const t of g.towers) if (r == null || hyp(t.x - x, t.y - y) <= r) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * f); }
   function blast(g, h, A, x, y, kind) {
@@ -1482,7 +1483,7 @@ const SIM = (() => {
       for (const e of foes(g)) if (segDist(e.x, e.y, h.x, h.y, ex, ey) <= A.w + ENEMIES[e.type].r) abHit(g, h, A, e, A.dmg, kind);
       Object.assign(ev, { x0: h.x, y0: h.y - 10, x1: ex, y1: ey - 10 });
     } else if (A.kind === 'blast') { blast(g, h, A, x, y, kind); if (A.selfHeal) { const mx = heroStats(h).hp; h.hp = Math.min(mx, h.hp + mx * A.selfHeal); } }
-    else if (A.kind === 'dash') { Object.assign(ev, { x0: h.x, y0: h.y, x1: x, y1: y }); h.x = x; h.y = y; h.tx = h.ty = null; blast(g, h, A, x, y, kind); }
+    else if (A.kind === 'dash') { x = Math.max(20, Math.min(W - 20, x)); y = Math.max(20, Math.min(H - 20, y)); /* salta só até a borda do mapa, como a ordem de andar */ Object.assign(ev, { x0: h.x, y0: h.y, x1: x, y1: y }); h.x = x; h.y = y; h.tx = h.ty = null; blast(g, h, A, x, y, kind); }
     else if (A.kind === 'nova') blast(g, h, A, h.x, h.y, kind);
     else if (A.kind === 'buff') { h.buffs.push({ T: A.T, rateMul: A.rateMul, range: A.range, dr: A.dr, regen: A.regen, ls: A.ls, slot: k }); if (A.repair) repairAround(g, h.x, h.y, A.rr, A.repair); }
     else if (A.kind === 'tbuff') { g.tbuffs.push({ T: A.T, rate: A.trate, dmg: A.tdmg, r: A.r || null, follow: !!A.follow, x: h.x, y: h.y, hero: h.id }); if (A.repair) repairAround(g, 0, 0, null, A.repair); if (A.hbuff) h.buffs.push({ T: A.T, ...A.hbuff, slot: k }); }
@@ -1614,6 +1615,7 @@ const SIM = (() => {
       if (g.duel && (m.aggro ? !mine(m) : !g.first)) continue; // com mais de um jogador cada bicho anda uma vez por passo: o irritado com quem o atacou, o parado com o primeiro
       const E = ENEMIES[m.type], N = E.neutral, c = campOf(g, m), leash = E.god ? LAIRT.leash : LEASH;
       if (E.god) godPower(g, m, dt);
+      if (m.slowT > 0) { m.slowT -= dt; if (m.slowT <= 0) m.slow = 0; } // lentidão passa com o tempo, como nos outros
       if (m.stunT > 0) { m.stunT -= dt; m.fighting = false; continue; }
       if (m.ccRest > 0) m.ccRest -= dt;
       if (m.aggro && (h.dead || hyp(h.x - c.x, h.y - c.y) > leash)) {
@@ -1633,7 +1635,7 @@ const SIM = (() => {
           hitHero(g, dmg); if (furia) m.hp = Math.min(m.maxHp, m.hp + dmg * 0.5);
           g.events.push({ k: 'eshot', x0: m.x, y0: m.y, x1: h.x, y1: h.y, type: 'vorna', splash: 0, id: m.id });
         }
-      } else if (d > 3) { const mv = Math.min(d, 120 * dt); m.x += (tx - m.x) / d * mv; m.y += (ty - m.y) / d * mv; m.ang = atan2(ty - m.y, tx - m.x); }
+      } else if (d > 3) { const mv = Math.min(d, 120 * (1 - (m.slow || 0)) * dt); /* lentidão também segura os bichos */ m.x += (tx - m.x) / d * mv; m.y += (ty - m.y) / d * mv; m.ang = atan2(ty - m.y, tx - m.x); }
     }
     for (const m of g.neutrals) if (m.hp <= 0 && !m.done && mine(m)) {
       m.done = true; const E = ENEMIES[m.type], N = E.neutral, L = SORTE[m.sorte || 0];
@@ -3749,7 +3751,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v68'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v69'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
