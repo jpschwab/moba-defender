@@ -1,7 +1,8 @@
 const { spawn } = require('child_process'), path = require('path'), os = require('os'), fs = require('fs');
+const { chromeExe, chromeArgs } = require('./navegador');
 const URL0 = process.argv[2], N = +(process.argv[3] || 4), sleep = ms => new Promise(r => setTimeout(r, ms));
 async function browser(port) {
-  const ch = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--disable-gpu-vsync', `--remote-debugging-port=${port}`, '--user-data-dir=' + path.join(os.tmpdir(), 'chr3v3-' + port + '-' + Date.now()), 'about:blank']);
+  const ch = spawn(chromeExe(), chromeArgs(['--headless=new', '--disable-gpu-vsync', `--remote-debugging-port=${port}`, '--user-data-dir=' + path.join(os.tmpdir(), 'chr3v3-' + port + '-' + Date.now()), 'about:blank']));
   let t; for (let i = 0; i < 60; i++) { try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); if (t) break; } catch { } await sleep(250); }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pend = {}, errs = [];
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description?.slice(0, 260)); };
