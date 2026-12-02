@@ -2275,6 +2275,7 @@ function renderBg(decor = true) {
   for (const [P, col] of [[SPAWN, '200,50,40'], [BASE, '70,170,240']]) { const rg = c.createRadialGradient(P.x, P.y, 20, P.x, P.y, 190); rg.addColorStop(0, `rgba(${col},.35)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; circle(c, P.x, P.y, 190); c.fill(); }
   if (!A.forte0) { drawBasePad(c, SPAWN.x, SPAWN.y, 92, '216,87,77'); drawBasePad(c, BASE.x, BASE.y, 100, '79,179,232'); }
   for (const S of SOCKETS) { // plataformas: comum, colina (+alcance) e altar (+dano)
+    if (S.bonus) { const col = S.bonus === 'hill' ? '255,205,110' : '190,115,255', rg = c.createRadialGradient(S.x, S.y, 10, S.x, S.y, 66); rg.addColorStop(0, `rgba(${col},.75)`); rg.addColorStop(.55, `rgba(${col},.3)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; c.beginPath(); c.ellipse(S.x, S.y, 66, 50, 0, 0, Math.PI * 2); c.fill(); } // brilho no chão: dourado na colina, roxo no altar (as mesmas cores do painel da torre)
     const im = A['base' + ({ hill: 1, altar: 2 }[S.bonus] || 0)]; if (!im) { drawPlinth(c, S.x, S.y); continue; }
     const P = S.bonus === 'hill' ? 100 : 80; c.drawImage(im, S.x - P / 2, S.y - P * (S.bonus === 'hill' ? .5 : .53), P, P);
   }
@@ -3179,7 +3180,7 @@ function statRows(type, S, N) {
 function godInfo() { // como está o covil agora
   const m = g.neutrals.find(m => ENEMIES[m.type].god);
   if (m) { const E = ENEMIES[m.type]; return `<h3>Covil: ${E.name}</h3><p class="muted"><b>Mitologia ${E.god.myth}.</b> ${E.god.lore}</p><p class="muted"><b>Poder:</b> ${E.god.powTxt}</p><p class="muted"><b>Prêmio:</b> ${E.neutral.txt}.</p>`; }
-  const t = Math.max(0, Math.ceil(g.godAt - g.t)); return `<h3>Covil vazio</h3><p class="muted">Um deus desperta em ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${g.godNext ? ' (' + ENEMIES[g.godNext].name + ')' : ''}. Quem o derrubar ganha um poder permanente. Sozinho, só lá pelos 10 minutos.</p>`;
+  const t = Math.max(0, Math.ceil(g.godAt - g.t)); return `<h3>Covil vazio</h3><p class="muted">Um deus desperta em ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${g.godNext ? ' (' + ENEMIES[g.godNext].name + ')' : ''}. Quem o derrubar ganha um poder permanente. Sozinho, enfrente-o depois dos 10 minutos de partida.</p>`;
 }
 const wavePreview = () => wavePrev() + `<div id="covil">${godInfo()}</div>`;
 function wavePrev() {
@@ -3748,7 +3749,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v65'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v66'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4236,30 +4237,30 @@ function t3End() { // fim do 3v3: placar dos seis
 
 /* ---------- assistente das primeiras rodadas (só jogando sozinho ou contra o bot) ---------- */
 // cada dica: o texto, quando ela já está feita (some sozinha), quando faz sentido mostrar e, se for só informativa, quantos segundos fica
-const TUT = [
-  { txt: 'Bem-vindo! Defenda o cristal azul. Comece construindo uma torre: clique numa plataforma de pedra perto do cristal (a que está piscando) e escolha a Sentinela na barra da esquerda, ou aperte 1.', done: () => g.towers.length > 0, mark: true },
-  { txt: 'Agora mova o seu campeão: clique no chão para andar. Clique num inimigo para atacar. Parado, ele ataca sozinho quem chegar perto.', done: () => tut.moved },
-  { txt: 'Os inimigos saem do portal vermelho e seguem as rotas. Cada um que chega ao cristal tira vida do seu Núcleo (barra azul lá em cima).', done: () => g.kills >= 3, when: () => g.wave >= 1, secs: 16 },
-  { txt: 'Use as habilidades: Q, W e R. As de área pedem um clique no mapa: aperte Q e clique onde os inimigos estão juntos.', done: () => g.hero.qcd > 0 || g.hero.wcd > 0 || g.hero.rcd > 0, when: () => g.wave >= 1 && g.enemies.length > 0 },
-  { txt: 'Você já tem ouro para um item! Aperte B para abrir a loja, ou G para comprar direto a peça sugerida (o botão brilhando no painel do campeão).', done: () => g.hero.items.length > 0, when: () => SIM.suggest(g)?.ok },
-  { txt: 'Torres ficam mais fortes: clique numa torre sua e em Melhorar (ou tecla U). Melhorar também conserta a torre.', done: () => g.towers.some(t => t.lvl > 0), when: () => g.towers.length > 0 && g.gold >= 100 },
-  { txt: 'Plataformas que brilham são especiais. A dourada (colina) dá mais alcance e acerta voadores; a roxa (altar) dá mais dano e tiro mais rápido.', done: () => g.towers.some(t => t.bonus), when: () => g.wave >= 2, secs: 16 },
-  { txt: 'Entre as rodadas há um intervalo curto: é a hora de comprar, melhorar torres e voltar ao cristal para curar o campeão.', done: () => false, when: () => g.brk, secs: 10 },
-  { txt: 'Os bichos da mata nascem em lugares sorteados e dão ouro e um bônus permanente. Os que brilham são raros e valem mais. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16 },
-  { txt: 'No covil, no centro do mapa, desperta um deus a cada poucos minutos. Ele é muito forte: sozinho, só lá pelos 10 minutos. Derrubá-lo dá um poder permanente ligado à história dele.', done: () => g.t > 300, when: () => g.t > 150, secs: 14 },
-  { txt: 'Quando aparecer "Novo talento", aperte T e escolha. Pronto, você já sabe o básico. Boa partida!', done: () => false, when: () => g.wave >= 3, secs: 12 },
+const TUT = [ // info: true = dica só para ler (Continuar passa para a próxima); sem info, a dica pede uma ação e fica na tela até ser feita
+  { txt: () => `Bem-vindo! Defenda o cristal azul. Comece construindo uma torre: clique numa plataforma de pedra perto do cristal (a que está piscando) e escolha a Sentinela na barra da esquerda, ou aperte ${keyName(KEYS.t1)}.`, done: () => g.towers.length > 0, mark: true },
+  { txt: () => `Agora mova o seu campeão: ${leftMove ? 'clique no chão' : 'clique com o botão direito no chão'} para andar e clique num inimigo para atacá-lo. Parado, o seu campeão ataca sozinho os inimigos que entram no alcance dele.`, done: () => tut.moved },
+  { txt: 'Os inimigos saem do portal vermelho e seguem as rotas até o cristal. Os soldados das ondas não atacam o seu campeão; já os campeões inimigos lutam com ele e com as suas torres. Cada inimigo que chega ao cristal tira vida do seu Núcleo (barra azul lá em cima).', done: () => g.kills >= 3, when: () => g.wave >= 1, secs: 16, info: true },
+  { txt: () => `Use as habilidades: ${keyName(KEYS.q)}, ${keyName(KEYS.w)} e ${keyName(KEYS.r)}. As de área pedem um clique no mapa: aperte ${keyName(KEYS.q)} e clique onde os inimigos estão juntos.`, done: () => g.hero.qcd > 0 || g.hero.wcd > 0 || g.hero.rcd > 0, when: () => g.wave >= 1 && g.enemies.length > 0 },
+  { txt: () => `Você já tem ouro para um item! Aperte ${keyName(KEYS.shop)} para abrir a loja, ou ${keyName(KEYS.buy)} para comprar direto a peça sugerida (o botão brilhando no painel do campeão).`, done: () => g.hero.items.length > 0, when: () => SIM.suggest(g)?.ok },
+  { txt: () => `Torres ficam mais fortes: clique numa torre sua e em Melhorar (ou tecla ${keyName(KEYS.upgrade)}). Melhorar também conserta a torre.`, done: () => g.towers.some(t => t.lvl > 0), when: () => g.towers.length > 0 && g.gold >= 100 },
+  { txt: 'Algumas plataformas brilham no chão e são especiais. A colina, com brilho dourado, dá mais alcance e acerta inimigos voadores. O altar rúnico, com brilho roxo e cristais nos cantos, dá mais dano e tiro mais rápido.', done: () => g.towers.some(t => t.bonus), when: () => g.wave >= 2, secs: 16, info: true },
+  { txt: 'Entre as rodadas há um intervalo curto: é a hora de comprar, melhorar torres e voltar ao cristal para curar o campeão.', done: () => false, when: () => g.brk, secs: 10, info: true },
+  { txt: 'Os bichos da mata nascem em lugares sorteados e dão ouro e um bônus permanente. Eles só lutam depois de serem atacados. Os que brilham são raros e valem mais. Clique num deles e o campeão vai caçar.', done: () => g.hero.perks.length > 0, when: () => g.wave >= 2, secs: 16, info: true },
+  { txt: 'No covil, no centro do mapa, um deus desperta a cada poucos minutos. Ele é muito forte: para enfrentá-lo sozinho, espere passar dos 10 minutos de partida. Derrotá-lo concede um poder permanente ligado à mitologia dele.', done: () => g.t > 300, when: () => g.t > 150, secs: 14, info: true },
+  { txt: () => `Quando aparecer "Novo talento", aperte ${keyName(KEYS.talent)} e escolha um. Agora você já conhece o básico.`, done: () => false, when: () => g.wave >= 3, secs: 12, info: true },
 ];
-const tut = { i: 0, at: 0, moved: false, shown: -1 }; let tutPause = false; // cada dica nova pausa a partida até a pessoa clicar em Continuar
+const tut = { i: 0, at: 0, moved: false, shown: -1, seen: new Set() }; let tutPause = false; // cada dica nova pausa a partida até a pessoa clicar em Continuar
 function tutOn() { return !store.get('tutDone', false) && !duel.on && !pvp.active && g && !g.team && g.state === 'play' && overlay.hidden && modal.hidden; }
-function tutEnd() { store.set('tutDone', true); $('#tut').hidden = true; tut.shown = -1; tutPause = false; }
+function tutEnd(fim) { store.set('tutDone', true); $('#tut').hidden = true; tut.shown = -1; tutPause = false; if (fim) { fx.push({ k: 'banner', txt: 'Parabéns! Você concluiu o tutorial.', sub: 'Para ver as dicas de novo: Opções > Rever dicas. Boa partida!', life: 4.5, max: 4.5 }); sound.play('wave'); } }
 function tutTick() {
   const box = $('#tut');
   if (!tutOn()) { box.hidden = true; tut.shown = -1; tutPause = false; return; }
   while (tut.i < TUT.length && TUT[tut.i].done()) tut.i++; // o que o jogador já fez sozinho, pula
-  if (tut.i >= TUT.length) return tutEnd();
+  if (tut.i >= TUT.length) return tutEnd(true);
   const T = TUT[tut.i];
   if (T.when && !T.when()) { box.hidden = true; tut.shown = -1; tutPause = false; return; }
-  if (tut.shown !== tut.i) { tut.shown = tut.i; tut.at = time; tutPause = true; $('#tut-txt').textContent = T.txt; box.hidden = false; sound.play('buy'); }
+  if (tut.shown !== tut.i) { const nova = !tut.seen.has(tut.i); tut.seen.add(tut.i); tut.shown = tut.i; tut.at = time; tutPause = nova; $('#tut-txt').textContent = typeof T.txt === 'function' ? T.txt() : T.txt; box.hidden = false; if (nova) sound.play('buy'); } // a mesma dica voltando (ex.: no próximo intervalo) não pausa de novo
   const ok = $('#tut-ok'), lbl = tutPause ? 'Continuar' : 'Entendi', n = `${tut.i + 1} de ${TUT.length}${tutPause ? ' · jogo pausado' : ''}`;
   if (ok.textContent !== lbl) ok.textContent = lbl; if ($('#tut-n').textContent !== n) $('#tut-n').textContent = n;
   if (!tutPause && T.secs && time - tut.at > T.secs) tut.i++;
@@ -4270,9 +4271,9 @@ function tutMark(c) { // a plataforma livre mais perto do cristal pisca enquanto
   if (!best) return; const k = .5 + .5 * Math.sin(time * 5);
   c.save(); c.strokeStyle = `rgba(240,213,140,${.55 + .4 * k})`; c.lineWidth = 4; sockRing(c, best, 2 + 4 * k); c.stroke(); c.restore();
 }
-$('#tut-ok').onclick = () => { if (tutPause) { tutPause = false; tut.at = time; } else { tut.i++; tut.shown = -1; } }; // pausado: Continuar volta ao jogo e a dica fica na tela até ser feita
+$('#tut-ok').onclick = () => { const T = TUT[tut.i]; if (tutPause && !T?.info) { tutPause = false; tut.at = time; } else { tutPause = false; tut.i++; tut.shown = -1; } }; // dica para ler: Continuar já passa para a próxima (não fica a mesma dica na tela, parecendo repetida) // pausado: Continuar volta ao jogo e a dica fica na tela até ser feita
 $('#tut-skip').onclick = tutEnd;
-$('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false }); $('#opts').open = false; };
+$('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false, seen: new Set() }); $('#opts').open = false; };
 document.addEventListener('click', ev => { const o = $('#opts'); if (o.open && !o.contains(ev.target)) o.open = false; }); // o menu Opções fecha ao clicar fora
 
 /* ---------- laço principal ---------- */
