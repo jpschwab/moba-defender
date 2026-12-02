@@ -4012,7 +4012,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v80'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v81'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4286,10 +4286,34 @@ function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
     if (Array.isArray(m.h) && Number.isInteger(m.h[0])) { duel.foeHash[m.h[0]] = m.h[1]; duelCompare(m.h[0]); }
   }
 }
-function duelHash(T) { // retrato barato da partida neste turno (dos dois times), para saber se os dois computadores seguem iguais
-  const M = duel.M; let v = M.t * 30 + M.wave * 7 + M.seed % 997;
-  for (const V of M.views) { const h = V.hero; v += V.gold * 7 + V.core.hp * 3 + V.allies.length * 29 + V.towers.length * 53 + h.x + h.y * 3 + h.hp * 5 + h.lvl * 101; for (const a of V.allies) v += a.x * 2 + a.y + a.hp; }
-  duel.hash[T] = Math.round(v) % 1000003; duel.hashOut = [T, duel.hash[T]]; delete duel.hash[T - 400]; delete duel.foeHash[T - 400]; duelCompare(T);
+/* retrato da partida neste turno (dos dois times), para saber se os computadores seguem iguais. Só entra estado da regra, lido campo a campo
+   (nunca os de tela, que começam com _). Cada número vira inteiro (centésimos) e é misturado em ordem: h = h × 16777619 + n, em 32 bits.
+   As listas com id vão em ordem de id; os tiros (sem id) na ordem da própria regra, que é a mesma nos dois lados. Roda a cada 30 turnos (1 s). */
+function duelHash(T) {
+  suaveSai(); // o desenho troca x/y por um instante; aqui tem de valer o número exato (normalmente já está devolvido)
+  const M = duel.M; let h = 0;
+  const n = x => { h = Math.imul(h, 16777619) + (typeof x === 'number' ? Math.round(x * 100) | 0 : x === true ? 1 : x == null || x === false ? 0 : 2) | 0; };
+  const s = x => { if (typeof x !== 'string') return n(x); n(x.length + 3); for (let i = 0; i < x.length; i++) n(x.charCodeAt(i)); }; // texto: tamanho e letras
+  const porId = L => (L || []).slice().sort((a, b) => a.id - b.id), lista = (L, f) => { n((L || []).length); for (const u of L || []) f(u); };
+  const quem = u => s(u ? u.id : null), corpo = u => { quem(u); n(u.x); n(u.y); n(u.hp); n(u.maxHp); n(u.stunT); n(u.slowT); n(u.slow); };
+  n(M.t); n(M.wave); n(M.countdown); n(M.nextId); n(M.seed); s(M.state); s(M.winner); n(M.sq.length); n(M.godAt); s(M.godNext); s(M.godLast);
+  lista(porId(M.neutrals), m => { corpo(m); s(m.type); n(m.sorte); n(m.acd); n(m.aggro); s(m.by); s(m.camp); }); // bichos da mata e o deus do covil
+  for (const c of M.camps) { n(c.spot); n(c.back); }
+  for (const V of [M.b, M.r]) { // o que é do time (no 3v3 os três do time dividem): Núcleo, portões, torres e soldados
+    n(V.core.hp); n(V.core.maxHp); n(V.guardUntil); for (const x of V.siege) n(x);
+    lista(porId(V.gates), t => { n(t.id); n(t.hp); n(t.maxHp); });
+    lista(porId(V.towers), t => { n(t.id); n(t.sock); s(t.type); n(t.lvl); s(t.spec); n(t.hp); n(t.maxHp); n(t.cd); s(t.mode); n(t.shots); s(t.own); });
+    lista(porId(V.allies), a => { corpo(a); n(a.d); n(a.cd); n(a.lane); n(a.burnT); });
+  }
+  for (const V of M.views) { // cada jogador: ouro, campeão (recargas, itens, talentos), inimigos que enxerga e tiros em voo
+    const H = V.hero; n(V.gold); n(V.kills); n(V.deaths); n(V.runeT); n(V.bot);
+    corpo(H); n(H.lvl); n(H.xp); n(H.dead); n(H.respawn); n(H.cd); n(H.qcd); n(H.wcd); n(H.rcd); n(H.tx); n(H.ty); s(H.focus);
+    lista(H.items, s); lista(H.talents, s); lista(H.perks, s); lista(H.buffs, b => { n(b.T); s(b.slot); });
+    lista(V.enemies, e => { quem(e); n(e.hp); });
+    lista(V.shots, o => { s(o.k); n(o.x); n(o.y); n(o.x0); n(o.y0); n(o.tx); n(o.ty); n(o.t); n(o.dur); n(o.dmg); quem(o.target); });
+    lista(V.zones, z => { n(z.x); n(z.y); n(z.T); }); lista(V.tbuffs, b => n(b.T)); n(V.pending.length);
+  }
+  duel.hash[T] = h; duel.hashOut = [T, h]; delete duel.hash[T - 400]; delete duel.foeHash[T - 400]; duelCompare(T);
 }
 function duelCompare(T) { if (duel.hash[T] != null && duel.foeHash[T] != null && duel.hash[T] !== duel.foeHash[T]) duelBad(`os dois lados ficaram diferentes no turno ${T}`); }
 function duelBad(why) { // shortcut: só avisa; não há conserto no meio da partida. Se acontecer na prática, mandar o estado inteiro de quem criou a sala.
