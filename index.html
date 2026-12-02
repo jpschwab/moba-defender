@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style></head><body><title>MOBA Defender</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1620"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="arte/icone-apple-180.png"></head><body><title>MOBA Defender</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -426,6 +426,8 @@ body.ov .hud, body.ov .dock, body.ov .pvpbar { visibility: hidden; }
         <button id="b-tals" title="Talentos já escolhidos nesta partida e bônus dos patronos">Talentos escolhidos</button>
         <button id="b-tut" title="Mostrar de novo as dicas das primeiras rodadas">Rever dicas</button>
         <button id="b-sons" title="Ouvir cada som do jogo">Ouvir os sons</button>
+        <button id="b-instalar" hidden title="Instala o jogo neste aparelho: abre em tela cheia, com ícone próprio">Instalar o jogo</button>
+        <button id="b-offline" hidden title="Baixa toda a arte agora (cerca de 30 MB) para jogar sozinho sem internet">Guardar para jogar sem internet</button>
       </div></details>
       <button id="b-pvp" class="pvpbtn" title="Jogar contra outra pessoa">Online</button>
       <button id="b-wave" class="primary" title="Chamar a próxima rodada (N)">Iniciar rodada 1</button>
@@ -4497,6 +4499,29 @@ $('#tut-ok').onclick = () => { const T = TUT[tut.i]; if (tutPause && !T?.info) {
 $('#tut-skip').onclick = tutEnd;
 $('#b-tut').onclick = () => { store.set('tutDone', false); Object.assign(tut, { i: 0, shown: -1, moved: false, seen: new Set() }); $('#opts').open = false; };
 document.addEventListener('click', ev => { const o = $('#opts'); if (o.open && !o.contains(ev.target)) o.open = false; }); // o menu Opções fecha ao clicar fora
+
+/* ---------- app instalável (PWA): instalar pelo navegador, tela cheia e jogar sozinho sem internet ----------
+   O sw.js guarda o que o jogo baixa; o nome do cache leva o VERSAO, então cada versão nova começa com cache novo.
+   No localhost o service worker fica desligado (a não ser com ?pwa=1), para quem está mexendo no jogo não ver arte velha. */
+const pwaLigado = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('pwa'));
+if (pwaLigado) addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(VERSAO)).catch(err => console.warn('service worker não registrou', err));
+  navigator.serviceWorker.ready.then(() => { $('#b-offline').hidden = false; });
+});
+let pedidoInstalar = null; // o navegador oferece instalar: guardamos o pedido e mostramos o botão no menu Opções
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); pedidoInstalar = ev; $('#b-instalar').hidden = false; });
+addEventListener('appinstalled', () => { pedidoInstalar = null; $('#b-instalar').hidden = true; fx.push({ k: 'banner', txt: 'Jogo instalado', sub: 'Ele abre em tela cheia pelo ícone, e o modo sozinho funciona sem internet.', life: 3.5, max: 3.5 }); });
+$('#b-instalar').onclick = async () => { $('#opts').open = false; if (!pedidoInstalar) return; pedidoInstalar.prompt(); try { await pedidoInstalar.userChoice; } catch {} pedidoInstalar = null; $('#b-instalar').hidden = true; };
+$('#b-offline').onclick = async () => { // baixa de uma vez toda a arte, os sons e a trilha; o service worker guarda cada arquivo
+  $('#opts').open = false; const b = $('#b-offline'); if (b.disabled) return; b.disabled = true;
+  animCarrega(Object.keys(ANIM_K)); vfxCarrega(Object.keys(VFX_META)); fetch('som/trilha.mp3').catch(() => {});
+  const box = document.createElement('div'); box.hidden = true; document.body.append(box); // as mesmas imagens que a loja e os talentos usam
+  box.innerHTML = Object.keys(SIM.ITEMS).map(itemImg).join('') + Object.keys(SIM.TALENT_BY_ID).map(id => `<img src="arte/talentos/${id}.jpg" alt="">`).join('');
+  const conta = async () => { try { return (await (await caches.open('moba-' + VERSAO)).keys()).length; } catch { return 0; } };
+  let antes = -1, parado = 0;
+  while (parado < 3) { await new Promise(r => setTimeout(r, 1000)); const n = await conta(); b.textContent = `Guardando… ${n} arquivos`; parado = n === antes ? parado + 1 : 0; antes = n; }
+  box.remove(); b.textContent = 'Guardado para jogar sem internet ✓'; fx.push({ k: 'banner', txt: 'Pronto para jogar sem internet', sub: `${antes} arquivos guardados neste aparelho. O online continua precisando de internet.`, life: 4, max: 4 });
+};
 
 /* ---------- laço principal ---------- */
 let last = performance.now();
