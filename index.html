@@ -3338,7 +3338,7 @@ function openShop(sel) { // loja no estilo MOBA: itens por nível, detalhe com a
   modal.innerHTML = `<div class="card shopcard" role="dialog" aria-label="Loja de itens">
     <div class="shophead"><h2>Loja</h2><span class="sub">Ouro <b class="gold">${g.gold}</b> · espaços ${h.items.length}/${SIM.ITEM_SLOTS}${pvp.active ? '' : ' · jogo pausado'}</span><button class="primary" id="m-close">Voltar <kbd>Esc</kbd></button></div>
     <div class="sugrow"><span class="lbl">Caminho de ${esc(D.role)}</span>${path.map(id => `<button class="mini${SIM.owns(h, id) ? ' have' : ''}${sg?.target === id ? ' next' : ''}" data-it="${id}" title="${name(id)}">${itemImg(id)}</button>`).join('<i class="arr">›</i>')}
-      ${sg ? `<span class="nextbuy">Sugerido agora: <b>${name(sg.id)}</b> (${sg.cost})${sg.id !== sg.target ? `, peça de ${name(sg.target)}` : ''} ${sg.ok ? `<button class="primary" id="m-sug">Comprar <kbd>G</kbd></button>` : ''}</span>` : '<span class="nextbuy">Caminho completo!</span>'}</div>
+      ${sg ? `<span class="nextbuy">Sugerido agora: <b>${name(sg.id)}</b> (${sg.cost})${sg.id !== sg.target ? `, peça de ${name(sg.target)}` : ''} ${sg.ok ? `<button class="primary" id="m-sug">Comprar ${kb('buy')}</button>` : ''}</span>` : '<span class="nextbuy">Caminho completo!</span>'}</div>
     <div class="shopbody">
       <div class="tiers">${SIM.TIERS.map((nm, t) => `<div class="tier"><h4>${nm}</h4><div class="igrid">${Object.keys(I).filter(k => I[k].tier === t).map(cell).join('')}</div></div>`).join('')}</div>
       <div class="idetail">
@@ -3425,9 +3425,12 @@ function keysLoad() { const saved = store.get('keys', {}) || {}; KEYS = {}; for 
 keysLoad();
 const keyName = k => k === ' ' ? 'Espaço' : k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1);
 const keyAct = k => Object.keys(KEYS).find(a => KEYS[a] === k);
+const keyOf = ev => { const m = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || ''); return m ? m[1] : (ev.key || '').toLowerCase(); }; // a tecla física: Shift+1 continua sendo 1
+const comAtalho = ev => ev.ctrlKey || ev.altKey || ev.metaKey; // Ctrl/Alt/Cmd + tecla é do navegador (salvar, recarregar...), não do jogo
 const kb = a => `<kbd>${esc(keyName(KEYS[a]))}</kbd>`;
 function keysShow() { // os rótulos de tecla espalhados pela tela acompanham a troca
   for (const k of SIM.SLOTS) { const el = $('#b-' + k + ' kbd'); if (el) el.textContent = keyName(KEYS[k]); }
+  for (const [id, a, txt] of [['#b-pause', 'pause', 'Pausar'], ['#b-speed', 'speed', 'Velocidade'], ['#b-wave', 'wave', 'Chamar a próxima rodada']]) { const el = $(id); if (el) el.title = `${txt} (${keyName(KEYS[a])})`; }
   const sk = $('#b-shopi kbd'); if (sk) sk.textContent = keyName(KEYS.shop); const tk = $('#b-talent kbd'); if (tk) tk.textContent = keyName(KEYS.talent);
   const P = document.querySelectorAll('p.keys');
   if (P[0]) P[0].innerHTML = `${kb('q')} ${kb('w')} ${kb('r')} habilidades (as de área pedem um clique no mapa). Passe o mouse num ícone para ler o que ele faz. ${leftMove ? 'Clique no chão' : 'Botão direito no chão'} para mover o campeão; parado, ele ataca sozinho. ${kb('amove')} + clique: anda atacando o que aparecer.`;
@@ -3441,8 +3444,8 @@ function cfgRender() {
 }
 document.addEventListener('keydown', ev => { // trocando uma tecla: a próxima tecla apertada vira a da ação (e quem a usava fica com a antiga)
   if (!keyWait) return; ev.preventDefault(); ev.stopImmediatePropagation();
-  const k = ev.key.toLowerCase(), a = keyWait; keyWait = null;
-  if (k !== 'escape' && !KEY_FIXED.has(k) && !['shift', 'control', 'alt', 'meta'].includes(k)) { const other = keyAct(k); if (other && other !== a) KEYS[other] = KEYS[a]; KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
+  const k = keyOf(ev), a = keyWait; keyWait = null;
+  if (k !== 'escape' && !comAtalho(ev) && !KEY_FIXED.has(k) && !['shift', 'control', 'alt', 'meta'].includes(k)) { const other = keyAct(k); if (other && other !== a) KEYS[other] = KEYS[a]; KEYS[a] = k; store.set('keys', KEYS); keysShow(); }
   cfgRender();
 }, true);
 $('#b-cfg').onclick = () => { $('#opts').open = false; keyWait = null; cfgRender(); $('#d-cfg').showModal(); };
@@ -3454,9 +3457,11 @@ $('#cfg-edge').onchange = e => { edgeScroll = e.target.checked; store.set('edge'
 $('#cfg-reset').onclick = () => { store.set('keys', {}); keysLoad(); leftMove = true; store.set('leftMove', true); quick = false; store.set('quick', false); setFollow(false, true); edgeScroll = true; store.set('edge', true); keysShow(); cfgRender(); };
 document.addEventListener('keydown', ev => {
   if (document.querySelector('dialog[open]') || /^(input|textarea|select)$/i.test(ev.target.tagName || '')) return; // digitando um nome ou com uma janela aberta, as teclas não comandam o jogo
+  if (comAtalho(ev)) return;
+  if (ev.repeat && !(ev.key || '').startsWith('Arrow')) { if (ev.key === ' ' || keyAct(keyOf(ev))) ev.preventDefault(); return; } // tecla segurada: a ação vale uma vez (só as setas repetem)
   if (!overlay.hidden) { if (ev.key === 'Enter') overlay.querySelector('button.primary')?.click(); return; }
   if (tutPause && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); return $('#tut-ok').click(); } // Enter ou espaço: continuar depois de ler
-  const k = ev.key.toLowerCase(), a = keyAct(k);
+  const k = keyOf(ev), a = keyAct(k);
   if (!modal.hidden) { if (a === 'buy' && $('#m-sug')) return buySuggested(true); if (k === 'escape' || a === 'shop' || a === 'talent') closeModal(); return; }
   if (a === 'shop') return openShop();
   if (a === 'buy') return buySuggested();
@@ -3468,7 +3473,7 @@ document.addEventListener('keydown', ev => {
   else if (a === 'wave') $('#b-wave').click();
   else if (a === 'q' || a === 'w' || a === 'r') useAbility(a, true);
   else if (a === 'amove' && !g.hero.dead && g.state === 'play') { amode = !amode; aiming = false; buildType = null; refresh(); } // atacar andando: o próximo clique no chão
-  else if (a === 'upgrade' && selected) { SIM.upgrade(g, selected); refresh(); }
+  else if (a === 'upgrade' && selected) { if (selected.lvl === 2) fx.push({ k: 'banner', txt: 'Escolha a especialização', sub: 'Neste nível a torre muda de ramo: clique num dos dois no painel da torre.', life: 2.4, max: 2.4 }); else SIM.upgrade(g, selected); refresh(); }
   else if (a === 'sell' && selected) { SIM.sell(g, selected); selected = null; refresh(); }
   else if (k.startsWith('arrow')) { ev.preventDefault(); held.add(k); }
   else if (a === 'center') centerOn(g.hero.x, g.hero.y);
@@ -3706,7 +3711,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v62'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v63'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
