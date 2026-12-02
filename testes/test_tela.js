@@ -28,17 +28,17 @@ const TESTES = {
     await p.waitForTimeout(500); await p.mouse.move(800, 450);
     await p.keyboard.down('f'); for (let i = 0; i < 5; i++) await p.keyboard.down('f'); await p.keyboard.up('f');
     check('F segurado muda a velocidade uma vez só', await ev('speed') === 2);
-    await p.keyboard.down(' '); for (let i = 0; i < 5; i++) await p.keyboard.down(' '); await p.keyboard.up(' ');
-    check('Espaço segurado pausa uma vez só', await ev('paused') === true); await p.keyboard.press(' ');
-    check('Espaço de novo despausa', await ev('paused') === false);
+    await p.keyboard.down('p'); for (let i = 0; i < 5; i++) await p.keyboard.down('p'); await p.keyboard.up('p');
+    check('P segurado pausa uma vez só', await ev('paused') === true); await p.keyboard.press('p');
+    check('P de novo despausa', await ev('paused') === false);
     await p.keyboard.press('Control+f'); check('Ctrl+F não mexe na velocidade', await ev('speed') === 2);
     await p.keyboard.press('Shift+Digit1'); const bt = await ev('buildType'), o0 = await ev('SIM.ORDER[0]');
     check('Shift+1 escolhe a torre 1', bt === o0, `buildType=${bt} ORDER[0]=${o0}`);
     await p.keyboard.press('Escape');
     await ev(() => { g.gold = 1e5; const s = SIM.SOCKETS.find(o => SIM.canPlace(g, o.id, SIM.ORDER[0])); SIM.place(g, s.id, SIM.ORDER[0]); const t = SIM.towerAt(g, s.id); SIM.upgrade(g, t); SIM.upgrade(g, t); selected = t; });
-    const n0 = await ev("fx.filter(f => f.k === 'banner').length"); await p.keyboard.press('u');
-    check('U no nível da especialização avisa e não sobe', await ev('selected.lvl') === 2 && await ev("fx.filter(f => f.k === 'banner').length") > n0);
-    await ev(() => { selected.lvl = 0; }); await p.keyboard.press('u'); check('U normal ainda melhora', await ev('selected.lvl') === 1);
+    const n0 = await ev("fx.filter(f => f.k === 'banner').length"); await p.keyboard.press('d');
+    check('D (melhorar) no nível da especialização avisa e não sobe', await ev('selected.lvl') === 2 && await ev("fx.filter(f => f.k === 'banner').length") > n0);
+    await ev(() => { selected.lvl = 0; }); await p.keyboard.press('d'); check('D (melhorar) normal ainda melhora', await ev('selected.lvl') === 1);
     await ev(() => { KEYS.pause = 'p'; keysShow(); }); check('dica de Pausar acompanha a tecla', await ev("$('#b-pause').title") === 'Pausar (P)');
     semErros(erros); await p.close();
   },
@@ -79,8 +79,8 @@ const TESTES = {
     await p.waitForTimeout(300); const tx = await ev('g.hero.tx'); await p.mouse.move(A[0], A[1]); await p.waitForTimeout(300);
     const tx2 = await ev('g.hero.tx'); check('soltou, o mouse não manda mais', tx2 === tx || tx2 === null);
     // parar
-    await ev('SIM.moveHero(g, g.hero.x + 400, g.hero.y)'); await p.waitForTimeout(150); await p.keyboard.press('h'); await p.waitForTimeout(50);
-    const x1 = await ev('g.hero.x'); await p.waitForTimeout(300); check('H para o campeão na hora', await ev('g.hero.tx') === null && Math.abs(await ev('g.hero.x') - x1) < 1);
+    await ev('SIM.moveHero(g, g.hero.x + 400, g.hero.y)'); await p.waitForTimeout(150); await p.keyboard.press('s'); await p.waitForTimeout(50);
+    const x1 = await ev('g.hero.x'); await p.waitForTimeout(300); check('S para o campeão na hora', await ev('g.hero.tx') === null && Math.abs(await ev('g.hero.x') - x1) < 1);
     await p.keyboard.press('a'); check('A liga o atacar andando', await ev('amode') === true); await p.keyboard.press('Escape');
     // Shift+clique
     await ev('g.gold = 5000'); await p.keyboard.press('1');
@@ -99,7 +99,7 @@ const TESTES = {
     const { p, erros, ev } = await abre(b, undefined); await duelo(p); await p.waitForTimeout(500);
     await ev(() => SIM.orderAt(g, g.hero.x + 800, g.hero.y - 300)); await p.waitForTimeout(700);
     const andando = await ev(() => g.hero.tx != null);
-    await p.keyboard.press('h'); await p.waitForTimeout(700);
+    await p.keyboard.press('s'); await p.waitForTimeout(700);
     const r = await ev(() => ({ tx: g.hero.tx, cmds: Object.values(duel.mine).flat().map(c => c[0]) }));
     check('parar funciona no duelo (vai como comando)', andando && r.tx === null && r.cmds.includes('stop'), JSON.stringify(r));
     semErros(erros); await p.close();
@@ -128,10 +128,12 @@ const TESTES = {
 
   async 'mapa de teclas'(b) {
     const { p, erros, ev } = await abre(b); await classico(p); await p.waitForTimeout(400); await p.mouse.move(900, 400);
-    check('padrão continua o de hoje', await ev("KEYS.r === 'r' && KEYS.pause === ' ' && KEYS.sell === 's' && presetAtivo() === 'atual'"));
-    await ev("$('#b-cfg').click()"); await p.click('[data-preset="proposto"]');
-    check('Proposto aplicado e marcado', await ev("KEYS.r === 'e' && KEYS.pause === 'p' && KEYS.center === ' ' && KEYS.upgrade === 'd' && KEYS.sell === 'x' && presetAtivo() === 'proposto' && $('[data-preset=\"proposto\"]').classList.contains('primary')"));
-    check('sem tecla repetida no Proposto', await ev('new Set(Object.values(KEYS)).size === Object.keys(KEYS).length'));
+    check('padrão é Q W E, Espaço acompanha, P pausa, D melhora, X vende, S para', await ev("KEYS.q === 'q' && KEYS.w === 'w' && KEYS.r === 'e' && KEYS.center === ' ' && KEYS.pause === 'p' && KEYS.upgrade === 'd' && KEYS.sell === 'x' && KEYS.stop === 's' && presetAtivo() === 'padrao'"));
+    await ev("$('#b-cfg').click()"); await p.click('[data-preset="antigo"]');
+    check('conjunto Antigo (Q W R) aplicado e marcado', await ev("KEYS.r === 'r' && KEYS.pause === ' ' && KEYS.center === 'c' && KEYS.upgrade === 'u' && KEYS.sell === 's' && KEYS.stop === 'h' && presetAtivo() === 'antigo' && $('[data-preset=\"antigo\"]').classList.contains('primary')"));
+    await p.click('[data-preset="padrao"]');
+    check('Padrão de volta, aplicado e marcado', await ev("KEYS.r === 'e' && KEYS.pause === 'p' && KEYS.center === ' ' && KEYS.upgrade === 'd' && KEYS.sell === 'x' && presetAtivo() === 'padrao' && $('[data-preset=\"padrao\"]').classList.contains('primary')"));
+    check('sem tecla repetida no Padrão', await ev('new Set(Object.values(KEYS)).size === Object.keys(KEYS).length'));
     await ev("$('#d-cfg').close()");
     // E e R chamam a habilidade R (de mira; com a Kaela no nível 1 não é de mira, e aí o item "E e R no nível 6" cobre)
     const aim = await ev('SIM.AIMED(SIM.heroStats(g.hero).r)');
@@ -155,16 +157,16 @@ const TESTES = {
     check('lançar ao soltar: mira enquanto aperta e lança ao soltar', !qAim || (mirando === 'q' && depois === false && qcd > 0), `mirando=${mirando} recarga=${qcd.toFixed(1)}`);
     // Canhoto e volta ao padrão
     await ev("keysPreset('canhoto')"); check('Canhoto sem tecla repetida', await ev("new Set(Object.values(KEYS)).size === Object.keys(KEYS).length && KEYS.q === 'p' && KEYS.t1 === '0'"));
-    await ev("$('#cfg-reset').click()"); check('Voltar ao padrão desfaz tudo', await ev("presetAtivo() === 'atual' && release === false"));
+    await ev("$('#cfg-reset').click()"); check('Voltar ao padrão desfaz tudo', await ev("presetAtivo() === 'padrao' && release === false"));
     semErros(erros); await p.close();
   },
 
   async 'E e R no nível 6'(b) {
     const { p, erros, ev } = await abre(b); await classico(p);
-    await ev(() => { keysPreset('proposto'); g.hero.lvl = 6; g.hero.rcd = 0; });
+    await ev(() => { keysPreset('padrao'); g.hero.lvl = 6; g.hero.rcd = 0; });
     await p.mouse.move(900, 420); await p.keyboard.press('e'); const e = await ev(() => [g.hero.rcd, aiming]);
     await ev(() => { g.hero.rcd = 0; aiming = false; }); await p.keyboard.press('r'); const r = await ev(() => [g.hero.rcd, aiming]);
-    check('no conjunto Proposto, E e R lançam (ou miram) a habilidade R', (e[0] > 0 || e[1] === 'r') && (r[0] > 0 || r[1] === 'r'), `E: recarga ${e[0].toFixed(1)} mira ${e[1]} | R: recarga ${r[0].toFixed(1)} mira ${r[1]}`);
+    check('no padrão, E e R lançam (ou miram) a habilidade R', (e[0] > 0 || e[1] === 'r') && (r[0] > 0 || r[1] === 'r'), `E: recarga ${e[0].toFixed(1)} mira ${e[1]} | R: recarga ${r[0].toFixed(1)} mira ${r[1]}`);
     semErros(erros); await p.close();
   },
 
