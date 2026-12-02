@@ -2406,22 +2406,34 @@ function useMap(id) { // troca o mapa em uso: o normal (todos os modos) ou o gra
 // poses pintadas no Gemini: 0-3 passo (ou voo), 4 preparo do golpe, 5 golpe; ANIM_K mantém o tamanho do sprite antigo
 const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197};
 const ANIM = {}, AKEY = { shard: 'golem', guardian: 'colossus' };
-const animReady = Promise.all(Object.keys(ANIM_K).flatMap(k => [0, 1, 2, 3, 4, 5].map(i => new Promise(res => {
-  const im = new Image(); im.onload = () => { (ANIM[k] ||= [])[i] = im; res(); }; im.onerror = () => res(); im.src = `arte/anim/${k}_${i}.png`;
-}))));
+// carregamento sob demanda: as poses não seguram o menu. Inimigos e bichos começam a baixar quando o menu abre; os campeões, quando entram na partida
+const ANIM_PEDIDO = new Set();
+function animCarrega(keys) {
+  for (const k of keys) {
+    if (!ANIM_K[k] || ANIM_PEDIDO.has(k)) continue; ANIM_PEDIDO.add(k);
+    const fr = []; let n = 0;
+    for (let i = 0; i < 6; i++) { const im = new Image(); im.onload = im.onerror = () => { if (im.naturalWidth) fr[i] = im; if (++n === 6 && fr.some(Boolean)) ANIM[k] = fr; }; im.src = `arte/anim/${k}_${i}.png`; } // só entra quando as 6 poses chegaram: sem misturar pose nova com figura parada
+  }
+}
 // efeitos das habilidades pintados no Gemini (brilho sobre preto): quadros em sequência, somados como luz
 const VFX_META = {"runa": {"n": 6, "ar": 1.125}, "aurora": {"n": 6, "ar": 1.126}, "impacto": {"n": 6, "ar": 1.151}, "bencao": {"n": 6, "ar": 1.244}, "santuario": {"n": 6, "ar": 1.374}, "terremoto": {"n": 7, "ar": 0.54}, "falcao": {"n": 8, "ar": 0.853}, "flecha": {"n": 4, "ar": 0.128}, "prisao": {"n": 6, "ar": 0.913}, "muralha": {"n": 6, "ar": 0.893}, "chuva": {"n": 6, "ar": 1.008}, "egide": {"n": 6, "ar": 0.913}, "escudo": {"n": 6, "ar": 0.948}, "fortaleza": {"n": 6, "ar": 0.893}, "bastiao": {"n": 6, "ar": 1.199}, "virote": {"n": 6, "ar": 1.063}, "armadilha": {"n": 6, "ar": 0.848}, "saraivada": {"n": 6, "ar": 1.008}, "fogo": {"n": 6, "ar": 1.063}, "chamas": {"n": 6, "ar": 1.0}, "meteoro": {"n": 6, "ar": 0.981}, "raizes": {"n": 6, "ar": 1.199}, "brotos": {"n": 6, "ar": 1.014}, "floresta": {"n": 6, "ar": 1.014}, "sombra": {"n": 6, "ar": 0.899}, "leque": {"n": 6, "ar": 0.848}, "marca": {"n": 6, "ar": 0.981}, "salto": {"n": 6, "ar": 0.948}, "furia": {"n": 6, "ar": 1.0}, "redemoinho": {"n": 6, "ar": 0.899}};
-const VFX = {};
-const vfxReady = Promise.all(Object.entries(VFX_META).flatMap(([k, m]) => { VFX[k] = { ar: m.ar, im: [] }; return [...Array(m.n)].map((_, i) => new Promise(res => {
-  const im = new Image(); im.onload = () => { VFX[k].im[i] = im; res(); }; im.onerror = () => res(); im.src = `arte/vfx/${k}_${i}.png`;
-})); }));
+const VFX = {}; for (const [k, m] of Object.entries(VFX_META)) VFX[k] = { ar: m.ar, im: [], pedido: false };
+function vfxCarrega(nomes) { // cada efeito é baixado uma vez, na primeira vez que alguém precisa dele (antes: os 23 MB de efeitos seguravam o menu)
+  for (const k of nomes) { const V = VFX[k]; if (!V || V.pedido) continue; V.pedido = true; for (let i = 0; i < VFX_META[k].n; i++) { const im = new Image(); im.onload = () => { V.im[i] = im; }; im.src = `arte/vfx/${k}_${i}.png`; } }
+}
+const arteFeita = new WeakSet();
+function artePartida(g) { // ao começar uma partida: efeitos e poses dos campeões que estão nela (o resto vem quando aparecer)
+  if (!g || arteFeita.has(g)) return; arteFeita.add(g);
+  const ids = SIM.viewsOf(g).map(V => V.hero.id); if (g.arena?.hero) ids.push(g.arena.hero);
+  vfxCarrega(['fogo', ...ids.flatMap(id => Object.values(ABV[id] || {}))]); animCarrega(ids);
+}
 // efeito pintado de cada habilidade (Q, W, R) de cada campeão
 const ABV = { kaela: { q: 'runa', w: 'prisao', r: 'aurora' }, zarin: { q: 'fogo', w: 'chamas', r: 'meteoro' }, brann: { q: 'impacto', w: 'muralha', r: 'terremoto' },
   torvald: { q: 'escudo', w: 'fortaleza', r: 'bastiao' }, sylra: { q: 'flecha', w: 'chuva', r: 'falcao' }, varek: { q: 'virote', w: 'armadilha', r: 'saraivada' },
   ilda: { q: 'bencao', w: 'egide', r: 'santuario' }, nayla: { q: 'raizes', w: 'brotos', r: 'floresta' }, kesh: { q: 'sombra', w: 'leque', r: 'marca' }, ragna: { q: 'salto', w: 'furia', r: 'redemoinho' } };
 const VFX_N = () => Object.values(VFX).reduce((n, V) => n + V.im.filter(Boolean).length, 0); // muda quando chegam quadros novos
 function abilityIcons(id) { // ícone de cada habilidade: um quadro do efeito pintado sobre fundo escuro, na cor do campeão
-  const L = HERO_LOOK[id];
+  const L = HERO_LOOK[id]; // os efeitos são pedidos no começo da partida (artePartida); os ícones se redesenham quando os quadros chegam
   for (const k of ['p', 'q', 'w', 'r']) {
     const cv2 = $('#' + k + '-ic'); if (!cv2) continue; const c = cv2.getContext('2d'), S = cv2.width;
     const bg = c.createRadialGradient(S / 2, S * .45, 4, S / 2, S / 2, S * .7); bg.addColorStop(0, `rgba(${L.ring},.35)`); bg.addColorStop(1, '#05090e'); c.fillStyle = bg; c.fillRect(0, 0, S, S);
@@ -2433,7 +2445,7 @@ function abilityIcons(id) { // ícone de cada habilidade: um quadro do efeito pi
   }
 }
 function vfxFrame(c, name, x, y, w, a, anchor, fps = 12) { // um quadro de efeito em laço (áreas que duram e reforços), somado como luz
-  const V = VFX[name], n = V?.im.length; if (!n || a <= 0) return;
+  const V = VFX[name]; if (V && !V.pedido) vfxCarrega([name]); const n = V?.im.length; if (!n || a <= 0) return;
   const ph = (time * fps) % n, i = Math.floor(ph), fr = ph - i, h = w * V.ar, oy = anchor === 'bottom' ? -h * .9 : -h / 2;
   c.save(); c.globalCompositeOperation = 'lighter';
   if (V.im[i]) { c.globalAlpha = (1 - fr) * a; c.drawImage(V.im[i], x - w / 2, y + oy, w, h); }
@@ -2441,7 +2453,7 @@ function vfxFrame(c, name, x, y, w, a, anchor, fps = 12) { // um quadro de efeit
   c.restore();
 }
 function vfx(name, x, y, w, life, o = {}) { fx.push({ k: 'vfx', add: true, name, x, y, w, life, max: life, ...o }); }
-const artReady = svgReady.then(() => Promise.all([mapReady, animReady, vfxReady, ...RASTER.map(k => new Promise(res => {
+const artReady = svgReady.then(() => Promise.all([mapReady, ...RASTER.map(k => new Promise(res => {
   const img = new Image();
   img.onload = () => { img._raster = true; SPR[k + '0'] = SPR[k + '1'] = img; if (k === 'golem') SPR.shard0 = SPR.shard1 = img; if (k === 'colossus') SPR.guardian0 = SPR.guardian1 = img; res(); };
   img.onerror = () => res(); // sem a imagem, fica o desenho vetorial
@@ -2460,7 +2472,7 @@ function whiteOf(k, im) {
   x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, cn.width, cn.height); return WHITE[k] = cn;
 }
 function drawSpr(c, k, x, y, size, o) {
-  const ak = AKEY[k] || k, f = o.frame || 0, fr = ANIM[ak]?.[f], im = fr || SPR[k + '0']; if (!im) return;
+  const ak = AKEY[k] || k, f = o.frame || 0, fr = ANIM[ak]?.[f], im = fr || SPR[k + '0']; if (!ANIM[ak] && ANIM_K[ak] && !ANIM_PEDIDO.has(ak)) animCarrega([ak]); if (!im) return;
   const s2 = (im === SPR[k + '0'] && !im._raster ? size : size * .86) * (fr ? ANIM_K[ak] : 1), oy = fr || im._raster ? .98 : .94, wk = fr ? ak + f : k;
   c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); c.scale(o.fx * (o.sx || 1), o.sy || 1);
   if (o.alpha != null) c.globalAlpha *= o.alpha;
@@ -2928,7 +2940,7 @@ function draw() {
         drawSpr(c, f.type, 0 + f.x, f.y + fl + p * 5, f.size, { fx: f.fx, rot: -Math.sign(f.fx) * Math.min(1, p * 1.8) * 1.25, sy: 1 - p * .25, alpha: Math.min(1, a * 1.6), flash: p < .15 ? 1 - p / .15 : 0 });
         break; }
       case 'vfx': { // quadros do efeito com transição suave entre eles
-        const V = VFX[f.name], n = V?.im.length; if (!n) break;
+        const V = VFX[f.name]; if (V && !V.pedido) vfxCarrega([f.name]); const n = V?.im.length; if (!n) break;
         const ph = Math.min(.999, p) * n, i = Math.floor(ph), fr = ph - i, w = f.w, h = w * V.ar;
         c.translate(f.x, f.y); if (f.ang != null) c.rotate(f.ang);
         const ox = f.ang != null ? 0 : -w / 2, oy = f.anchor === 'bottom' ? -h * .9 : -h / 2;
@@ -3601,6 +3613,7 @@ function showSelect() { // tela de escolha do campeão
   $('#o-online').onclick = () => { sound.wake(); pvpRender(); $('#d-pvp').showModal(); };
   $('#o-3v3').onclick = () => { sound.wake(); t3Show(); };
 }
+artReady.then(() => { setTimeout(() => animCarrega(Object.keys(ANIM_K).filter(k => !SIM.HEROES[k])), 300); }); // menu na tela: as poses de inimigos e bichos vêm em segundo plano
 artReady.then(() => { showSelect(); const c = new URLSearchParams(location.search).get('sala3'); if (c) t3Join(c); }); // 3D é o padrão no computador; no celular, só se a pessoa ligar
 
 
@@ -3781,7 +3794,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v72'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v73'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4326,7 +4339,7 @@ function frame(now) {
   suaveEntra(); // a câmera segue o campeão onde ele aparece desenhado
   if (held.size || ex || ey) { const v = wcv.width / cam.z * .7 * dt; cam.x += ((held.has('arrowright') - held.has('arrowleft')) || ex) * v; cam.y += ((held.has('arrowdown') - held.has('arrowup')) || ey) * v; clampCam(); }
   else if ((follow || centerHeld) && g && !g.hero.dead && !drag?.moved) { const px = cam.x, py = cam.y, k = 1 - Math.exp(-dt * 7 * (running ? speed : 1)); /* acompanha a velocidade do jogo, igual em qualquer taxa de quadros */ centerOn(g.hero.x, g.hero.y); cam.x = px + (cam.x - px) * k; cam.y = py + (cam.y - py) * k; } // segue o campeão sem tranco
-  zoomTick(dt); holdTick(); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
+  zoomTick(dt); holdTick(); if (overlay.hidden) artePartida(g); suaveSai(); hoverUpdate(); drain(); suaveEntra(); try { draw(); } finally { suaveSai(); } hudUpdate(); heroExtras(); refresh(); drawPortrait(); pvpTick(); sugUpdate(); tutTick();
   requestAnimationFrame(frame);
 }
 if (document.fonts) document.fonts.ready.then(resize);
