@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOBA Defender 3D (protótipo)</title>
+<!-- Protótipo para avaliar o 3D na web. As regras NÃO são copiadas: a página lê o bloco <script id="sim"> do index.html,
+     então a partida é exatamente a do jogo. Só o desenho é novo (Three.js). Não faz parte do jogo publicado. -->
+<style>
+  @font-face { font-family: Rajdhani; src: url(../arte/fontes/rajdhani-600.woff2) format('woff2'); font-weight: 600; }
+  :root { --fundo: #060d14; --painel: rgba(8, 18, 28, .82); --borda: #2b4a5e; --texto: #e8eef2; --fraco: #9fb3c2; --ouro: #ffd76a; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 600 15px Rajdhani, system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .caixa { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; }
+  .num b { color: var(--ouro); }
+  button { font: inherit; color: var(--texto); background: #14324a; border: 1px solid var(--borda); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #1c4566; } button[aria-pressed="true"] { background: #2a6a3a; border-color: #4caf6a; }
+  .torres { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+  .torres button { min-width: 96px; } .torres small { display: block; color: var(--fraco); font-size: 12px; }
+  .ajuda { position: fixed; bottom: 10px; right: 10px; max-width: 300px; font-size: 13px; color: var(--fraco); }
+  .ajuda b { color: var(--texto); }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; background: var(--fundo); font-size: 20px; }
+</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }</script>
+</head>
+<body>
+<div id="msg">Carregando as regras do jogo…</div>
+<div class="hud">
+  <span class="caixa num">Rodada <b id="h-ronda">0</b></span>
+  <span class="caixa num">Vidas <b id="h-vidas">20</b></span>
+  <span class="caixa num">Ouro <b id="h-ouro">0</b></span>
+  <span class="caixa num" id="h-perf">… quadros/s</span>
+  <button id="b-onda">Chamar rodada</button>
+  <button id="b-vel">Velocidade 1×</button>
+  <button id="b-pausa" aria-pressed="false">Pausar</button>
+  <button id="b-sombra" aria-pressed="true">Sombras</button>
+  <button id="b-arte" aria-pressed="true">Arte nos bichos</button>
+  <button id="b-carga">Teste de carga (Survival, rodada 100)</button>
+  <button id="b-novo">Partida nova</button>
+</div>
+<div class="torres" id="torres"></div>
+<div class="ajuda caixa"><b>Clique</b> no chão para andar, num inimigo para atacar · <b>1 a 5</b> escolhem a torre e o <b>clique</b> num encaixe constrói · <b>arrastar com o botão direito</b> move a câmera · <b>roda</b> aproxima · <b>arrastar com o botão do meio</b> ou <b>Q / E</b> gira</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// 1. as regras: o mesmo bloco do jogo, lido do index.html (nada copiado)
+const html = await (await fetch('../index.html')).text();
+const codigo = html.split('<script id="sim">')[1]?.split('<\/script>')[0];
+if (!codigo) { document.getElementById('msg').textContent = 'Não achei as regras no index.html.'; throw new Error('sem regras'); }
+const sc = document.createElement('script'); sc.textContent = codigo + '\nwindow.SIM = SIM;'; document.head.append(sc);
+const SIM = window.SIM;
+
+// 2. cena, câmera e luz
+const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(R.domElement);
+const cena = new THREE.Scene(); cena.background = new THREE.Color('#0b1620'); cena.fog = new THREE.Fog('#0b1620', 2600, 4200);
+const W = SIM.W, H = SIM.H;
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 10, 6000);
+const ctl = new OrbitControls(cam, R.domElement);
+ctl.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+ctl.screenSpacePanning = false; ctl.enableDamping = true; ctl.minDistance = 350; ctl.maxDistance = 2600;
+ctl.minPolarAngle = .35; ctl.maxPolarAngle = 1.15; // nem de cima demais, nem rente ao chão
+ctl.target.set(560, 0, 1000); cam.position.set(560, 780, 1560); ctl.update();
+cena.add(new THREE.HemisphereLight('#cfe6ff', '#2a3a20', 1.1));
+const sol = new THREE.DirectionalLight('#fff2d8', 2.2); sol.position.set(W * .3 - 900, 1400, H * .5 - 600); sol.target.position.set(W / 2, 0, H / 2);
+sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -1500, right: 1500, top: 1100, bottom: -1100, near: 100, far: 4000 }); sol.shadow.bias = -0.0005;
+cena.add(sol, sol.target);
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); R.setSize(innerWidth, innerHeight); });
+
+// 3. texturas da arte atual do jogo
+const carrega = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const texCache = new Map();
+function tex(src) { if (!texCache.has(src)) { const t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(src, t); } return texCache.get(src); }
+
+// 4. o chão: grama, estradas, rio e encaixes desenhados num quadro só (2 px por unidade), virando textura de um plano
+const [grama, estrada] = await Promise.all([carrega('../arte/mapa/grama.webp'), carrega('../arte/mapa/estrada.webp')]);
+function desenhaChao() {
+  const K = 2, cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K; const c = cv.getContext('2d'); c.scale(K, K);
+  const padrao = (img, tam) => { const p = c.createPattern(img, 'repeat'); p.setTransform(new DOMMatrix().scale(tam / img.width)); return p; };
+  c.fillStyle = grama ? padrao(grama, 380) : '#2c4a2a'; c.fillRect(0, 0, W, H);
+  const linha = (pts, larg, estilo, alfa = 1) => { c.save(); c.globalAlpha = alfa; c.strokeStyle = estilo; c.lineWidth = larg; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); c.restore(); };
+  for (const L of SIM.LANES) { linha(L.pts, 92, 'rgba(20,14,8,.35)'); linha(L.pts, 78, estrada ? padrao(estrada, 220) : '#8a7550'); }
+  linha(SIM.RIVER.pts, 120, '#1d4a6a'); linha(SIM.RIVER.pts, 90, '#2f7aa6'); linha(SIM.RIVER.pts, 40, '#5fb2d8', .5);
+  for (const s of SIM.SOCKETS) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(s.x, s.y + 3, 27, 0, 7); c.fill(); c.fillStyle = '#8c8577'; c.beginPath(); c.arc(s.x, s.y, 25, 0, 7); c.fill(); c.strokeStyle = '#d8c8a0'; c.lineWidth = 2; c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t;
+}
+const chao = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: desenhaChao(), roughness: .95 }));
+chao.rotation.x = -Math.PI / 2; chao.position.set(W / 2, 0, H / 2); chao.receiveShadow = true; cena.add(chao);
+const borda = new THREE.Mesh(new THREE.BoxGeometry(W + 40, 30, H + 40), new THREE.MeshStandardMaterial({ color: '#3a2e22' })); borda.position.set(W / 2, -16, H / 2); cena.add(borda);
+
+// 5. cenário fixo: Núcleo (cristal), portal dos inimigos e árvores da arte atual, longe das estradas e do rio
+const nucleo = new THREE.Group();
+const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(34), new THREE.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#2a7aa8', emissiveIntensity: .8, roughness: .2, metalness: .1, flatShading: true }));
+cristal.scale.y = 1.7; cristal.position.y = 92; cristal.castShadow = true;
+const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(46, 58, 28, 8), new THREE.MeshStandardMaterial({ color: '#6b6458', flatShading: true })); pedestal.position.y = 14; pedestal.castShadow = pedestal.receiveShadow = true;
+nucleo.add(pedestal, cristal); nucleo.position.set(SIM.BASE.x, 0, SIM.BASE.y); cena.add(nucleo);
+const portal = new THREE.Mesh(new THREE.TorusGeometry(70, 12, 10, 32), new THREE.MeshStandardMaterial({ color: '#4a1a5a', emissive: '#a03aff', emissiveIntensity: 1.2 }));
+portal.position.set(SIM.SPAWN.x, 80, SIM.SPAWN.y); portal.rotation.y = .8; cena.add(portal);
+const longe = (x, y, d) => { for (const L of [...SIM.LANES, SIM.RIVER]) for (let i = 0; i < L.pts.length; i += 3) { const [px, py] = L.pts[i]; if ((px - x) ** 2 + (py - y) ** 2 < d * d) return false; } return true; };
+{ let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; // sementes fixas: o mesmo cenário sempre
+  const arvores = [...Array(8)].map((_, i) => tex(`../arte/mapa/arvore${i}.webp`));
+  for (let n = 0, tent = 0; n < 130 && tent < 4000; tent++) {
+    const x = rnd() * W, y = rnd() * H; if (!longe(x, y, 125) || SIM.SOCKETS.some(o => (o.x - x) ** 2 + (o.y - y) ** 2 < 75 * 75)) continue;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: arvores[n % 8], alphaTest: .5 })), tam = 62 + rnd() * 40;
+    sp.scale.set(tam, tam * 1.07, 1); sp.center.set(.5, .05); sp.position.set(x, 0, y); cena.add(sp); n++;
+  }
+}
+
+// 6. torres em 3D simples: base de pedra + corpo e topo na cor do tipo; mais alta a cada nível
+const COR = { sentinel: '#c8a050', cannon: '#8a8a92', glacial: '#7fd0ff', storm: '#b08aff', lance: '#ff9a5a' };
+const geoBase = new THREE.CylinderGeometry(27, 31, 14, 8), geoCorpo = new THREE.CylinderGeometry(19, 23, 1, 8), geoTopo = { sentinel: new THREE.ConeGeometry(25, 26, 8), cannon: new THREE.SphereGeometry(17, 12, 8), glacial: new THREE.OctahedronGeometry(18), storm: new THREE.TorusGeometry(15, 5, 8, 16), lance: new THREE.ConeGeometry(11, 36, 6) };
+const matPedra = new THREE.MeshStandardMaterial({ color: '#7a7468', flatShading: true }), matCor = {};
+for (const k in COR) matCor[k] = new THREE.MeshStandardMaterial({ color: COR[k], flatShading: true, emissive: k === 'glacial' || k === 'storm' ? COR[k] : '#000', emissiveIntensity: .35 });
+function fazTorre(t) {
+  const G = new THREE.Group(), base = new THREE.Mesh(geoBase, matPedra), corpo = new THREE.Mesh(geoCorpo, matCor[t.type]), topo = new THREE.Mesh(geoTopo[t.type], matCor[t.type]);
+  base.position.y = 8; for (const m of [base, corpo, topo]) { m.castShadow = true; m.receiveShadow = true; G.add(m); }
+  G.userData = { corpo, topo, lvl: -1 }; return G;
+}
+function ajustaTorre(G, t) {
+  if (G.userData.lvl === t.lvl) return; G.userData.lvl = t.lvl; const alt = 20 + t.lvl * 9;
+  G.userData.corpo.scale.y = alt; G.userData.corpo.position.y = 14 + alt / 2; G.userData.topo.position.y = 14 + alt + 13;
+  if (t.type === 'storm') G.userData.topo.rotation.x = Math.PI / 2;
+}
+
+// 7. unidades: a arte atual em pé no mundo (sprite que sempre olha para a câmera), com sombra redonda no chão; ou formas simples
+const sombraTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const matSombra = new THREE.MeshBasicMaterial({ map: sombraTex, transparent: true, depthWrite: false }), geoSombra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const ARTE = new Set(['soldier', 'scout', 'siege', 'griffin', 'shaman', 'golem', 'vorna', 'drask', 'morbida', 'colossus', 'serpent', 'boar', 'wolf', 'toad', 'stag', 'boitata', 'kitsune', 'minotauro', 'cronos', 'atlas', 'anubis', 'sekhmet', 'thor', 'odin', ...SIM.HERO_IDS]);
+const ehHeroi = u => u === g.hero || u.hero === true || SIM.HERO_IDS.includes(u.id);
+const arteDe = u => { const k = ehHeroi(u) ? u.id : String(u.type || '').replace(/^inv_/, ''); return ARTE.has(k) ? `../arte/${k}.webp` : null; };
+const geoForma = new THREE.CapsuleGeometry(.5, .6, 4, 8), matForma = new Map();
+let comArte = true;
+function fazUnidade(u, cor) {
+  const heroi = ehHeroi(u), G = new THREE.Group(), r = heroi ? 22 : (SIM.ENEMIES[u.type]?.r || 12), alto = SIM.ENEMIES[u.type]?.flying || u.type === 'griffin';
+  const sombra = new THREE.Mesh(geoSombra, matSombra); sombra.scale.set(r * 3, 1, r * 2); sombra.position.y = .6; G.add(sombra);
+  const src = arteDe(u); let corpo;
+  if (comArte && src) { corpo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(src), alphaTest: .4 })); const tam = heroi ? 120 : Math.max(62, r * 5.6); corpo.scale.set(tam, tam, 1); corpo.center.set(.5, .06); }
+  else { if (!matForma.has(cor)) matForma.set(cor, new THREE.MeshStandardMaterial({ color: cor, flatShading: true })); corpo = new THREE.Mesh(geoForma, matForma.get(cor)); corpo.scale.setScalar(r * 2.2); corpo.position.y = r * 1.6; corpo.castShadow = true; }
+  corpo.position.y += alto ? 60 : 0; G.add(corpo);
+  const barra = new THREE.Sprite(new THREE.SpriteMaterial({ color: heroi ? '#5aff8a' : '#ff5a4a', depthTest: false })); barra.center.set(0, .5); barra.renderOrder = 9; G.add(barra);
+  G.userData = { corpo, barra, r, alto, sprite: corpo.isSprite, heroi, larg: heroi ? 64 : Math.max(28, r * 3), y: (heroi ? 124 : Math.max(66, r * 5.8)) + (alto ? 60 : 0) };
+  return G;
+}
+function ajustaUnidade(G, u) {
+  const d = G.userData; G.position.set(u.x, 0, u.y);
+  if (d.sprite) { const vira = Math.cos(u.ang || 0) < 0; d.corpo.material.rotation = 0; d.corpo.scale.x = Math.abs(d.corpo.scale.x) * (vira ? -1 : 1); }
+  else d.corpo.rotation.y = -(u.ang || 0);
+  const mx = u.maxHp || (d.heroi ? SIM.heroStats(u).hp : 0), f = mx ? Math.max(0, u.hp / mx) : 1, mostra = d.heroi || f < .999;
+  d.barra.visible = mostra; if (mostra) { d.barra.scale.set(d.larg * f, 5, 1); d.barra.position.set(-d.larg / 2, d.y, 0); }
+  G.visible = !u.dead;
+}
+
+// 8. tiros: bolinhas que brilham; o do canhão faz arco
+const geoTiro = new THREE.SphereGeometry(5, 8, 6), matTiro = {};
+const corTiro = k => ({ cannon: '#ffcf7a', glacial: '#aef0ff', storm: '#d8b0ff', lance: '#ffb070', sentinel: '#fff0b0' }[k] || '#ffffff');
+function posTiro(o) {
+  if (o.dur && o.x0 != null) { const t = Math.min(1, o.t / o.dur); return [o.x0 + (o.tx - o.x0) * t, 30 + Math.sin(Math.PI * t) * 90, o.y0 + (o.ty - o.y0) * t]; }
+  return [o.x ?? o.x0 ?? 0, 40, o.y ?? o.y0 ?? 0];
+}
+
+// 9. a partida: o que está nas regras vira objeto 3D (um para cada coisa, reaproveitado enquanto ela existir)
+let g, vel = 1, pausa = false, tipo = SIM.ORDER[0];
+const vivos = new Map(); // objeto da regra → objeto 3D
+function novaPartida(modo = 'classico') { for (const G of vivos.values()) cena.remove(G); vivos.clear(); g = SIM.newGame('kaela', modo, 7, 'normal'); }
+function sincroniza() {
+  const vistos = new Set(), usa = (u, faz, ajusta) => { let G = vivos.get(u); if (!G) { G = faz(u); vivos.set(u, G); cena.add(G); } ajusta(G, u); vistos.add(u); };
+  for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, 0, t.y); return G; }, ajustaTorre);
+  usa(g.hero, u => fazUnidade(u, '#5ab4ff'), ajustaUnidade);
+  for (const e of g.enemies) usa(e, u => fazUnidade(u, '#d85a4a'), ajustaUnidade);
+  for (const m of g.neutrals || []) usa(m, u => fazUnidade(u, '#a88a5a'), ajustaUnidade);
+  for (const a of g.allies || []) usa(a, u => fazUnidade(u, '#5a9ad8'), ajustaUnidade);
+  for (const o of g.shots) usa(o, () => { const k = o.k || 'x'; matTiro[k] ||= new THREE.MeshBasicMaterial({ color: corTiro(k) }); return new THREE.Mesh(geoTiro, matTiro[k]); }, (G, o) => G.position.set(...posTiro(o)));
+  for (const [u, G] of vivos) if (!vistos.has(u)) { cena.remove(G); vivos.delete(u); }
+  g.events.length = 0;
+}
+
+// 10. mouse: clique no chão (ou num inimigo) manda o campeão; com uma torre escolhida, clique num encaixe constrói
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ponto = new THREE.Vector3();
+const anel = new THREE.Mesh(new THREE.RingGeometry(26, 32, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: .8 })); anel.position.y = 1.5; cena.add(anel);
+const noChao = ev => { mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, cam); return ray.ray.intersectPlane(plano, ponto) ? { x: ponto.x, y: ponto.z } : null; };
+const encaixe = p => p && SIM.SOCKETS.find(s => (s.x - p.x) ** 2 + (s.y - p.y) ** 2 < 32 * 32);
+R.domElement.addEventListener('pointermove', ev => { const s = encaixe(noChao(ev)); anel.visible = !!s && !SIM.towerAt(g, s.id); if (s) anel.position.set(s.x, 1.5, s.y); });
+let desce = null; R.domElement.addEventListener('pointerdown', ev => { if (ev.button === 0) desce = [ev.clientX, ev.clientY]; });
+R.domElement.addEventListener('pointerup', ev => {
+  if (ev.button !== 0 || !desce || Math.hypot(ev.clientX - desce[0], ev.clientY - desce[1]) > 6) return; desce = null;
+  const p = noChao(ev); if (!p) return; const s = encaixe(p);
+  if (s && !SIM.towerAt(g, s.id)) { SIM.place(g, s.id, tipo); return; }
+  if (s) { SIM.upgrade(g, SIM.towerAt(g, s.id)); return; }
+  const alvo = SIM.unitAt(g, p.x, p.y); SIM.orderAt(g, p.x, p.y, alvo?.id);
+});
+R.domElement.addEventListener('contextmenu', ev => ev.preventDefault());
+addEventListener('keydown', ev => {
+  const n = +ev.key; if (n >= 1 && n <= 5) escolhe(SIM.ORDER[n - 1]);
+  if (ev.key === 'q' || ev.key === 'e') { const a = ev.key === 'q' ? .25 : -.25, v = cam.position.clone().sub(ctl.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); cam.position.copy(ctl.target).add(v); }
+  if (ev.key === ' ') { ev.preventDefault(); ctl.target.set(g.hero.x, 0, g.hero.y); }
+});
+
+// 11. painel
+const $ = id => document.getElementById(id);
+const barraTorres = $('torres');
+SIM.ORDER.forEach((k, i) => { const b = document.createElement('button'); b.dataset.t = k; b.innerHTML = `${i + 1}. ${SIM.TOWERS[k].name}<small>${SIM.TOWERS[k].levels[0].cost} de ouro</small>`; b.onclick = () => escolhe(k); barraTorres.append(b); });
+function escolhe(k) { tipo = k; barraTorres.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === k)); }
+escolhe(tipo);
+$('b-onda').onclick = () => SIM.callWave(g);
+$('b-vel').onclick = () => { vel = vel === 3 ? 1 : vel + 1; $('b-vel').textContent = `Velocidade ${vel}×`; };
+$('b-pausa').onclick = () => { pausa = !pausa; $('b-pausa').setAttribute('aria-pressed', pausa); };
+$('b-sombra').onclick = () => { R.shadowMap.enabled = !R.shadowMap.enabled; cena.traverse(o => { if (o.material) o.material.needsUpdate = true; }); $('b-sombra').setAttribute('aria-pressed', R.shadowMap.enabled); };
+$('b-arte').onclick = () => { comArte = !comArte; $('b-arte').setAttribute('aria-pressed', comArte); for (const [u, G] of vivos) if (G.userData.corpo && !u.k) { cena.remove(G); vivos.delete(u); } };
+$('b-novo').onclick = () => novaPartida();
+$('b-carga').onclick = () => cargaSurvival(); // o mesmo cenário da auditoria: 60 torres melhoradas e a rodada 100 do Survival na 3×
+function cargaSurvival() {
+  novaPartida('survival'); g.gold = 1e9; g.hero.lvl = 30; let n = 0;
+  for (const o of SIM.SOCKETS) { if (n >= 60) break; if (SIM.place(g, o.id, SIM.ORDER[n % 5])) { const t = SIM.towerAt(g, o.id); SIM.upgrade(g, t); SIM.upgrade(g, t); SIM.upgrade(g, t, 'a'); SIM.upgrade(g, t); n++; } }
+  g.wave = 99; g.countdown = 0; vel = 3; $('b-vel').textContent = 'Velocidade 3×'; ctl.target.set(1100, 0, 700);
+}
+window.__proto3d = { get g() { return g; }, cargaSurvival, R, vivos, get quadros() { return quadros; } };
+
+// 12. laço: regra em passos fixos (1/60 s, como no jogo), desenho a cada quadro da tela
+novaPartida(); $('msg').remove();
+let ultimo = performance.now(), quadros = [], acum = 0;
+R.setAnimationLoop(() => {
+  const agora = performance.now(), dt = Math.min(.1, (agora - ultimo) / 1000); ultimo = agora;
+  if (!pausa && g.state === 'play') { let rem = dt * vel; while (rem > 1e-6) { const h = Math.min(rem, 1 / 60); SIM.step(g, h); rem -= h; } }
+  sincroniza(); cristal.rotation.y += dt * .6; portal.rotation.z += dt;
+  ctl.update(); R.render(cena, cam);
+  quadros.push(performance.now() - agora); if (quadros.length > 120) quadros.shift(); acum += dt;
+  if (acum > .5) { acum = 0; const fps = Math.round(1000 / Math.max(1, quadros.reduce((a, b) => a + b, 0) / quadros.length)), real = Math.round(1 / Math.max(dt, 1e-3));
+    $('h-ronda').textContent = g.wave; $('h-vidas').textContent = g.lives; $('h-ouro').textContent = Math.floor(g.gold);
+    $('h-perf').textContent = `${real} quadros/s · ${g.enemies.length} inimigos · ${R.info.render.calls} desenhos`; }
+});
+</script>
+</body>
+</html>
