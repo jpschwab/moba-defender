@@ -93,7 +93,10 @@ A cada pull request (e a cada envio para a `main`), o GitHub roda sozinho, em ce
 - `test_duelo.js` (regras dos dois times, sincronia e a proibição de contas que variam entre navegadores);
 - `test2.js` sem as partidas dos robôs (`RAPIDO=1 node testes/test2.js index.html`);
 - o servidor de salas com dois jogadores de mentira (`servidor/teste.mjs`);
-- a tela no navegador (`test_tela.js`: teclas, câmera, controle, tutorial, som, cronômetro, níveis de dificuldade, movimento suave no online).
+- a tela no navegador (`test_tela.js`: teclas, câmera, controle, tutorial, som, cronômetro, níveis de dificuldade, movimento suave no online);
+- a auditoria rápida (`auditoria.js --rapido`: segurança, sincronia e tamanhos).
+
+A auditoria completa (segurança, desempenho e sincronia, com o roteiro do que conferir à mão) está no [AUDITORIA.md](AUDITORIA.md); os relatórios ficam em `auditorias/`.
 
 O resultado aparece no próprio PR: verde, pode aceitar; vermelho, clique em "Details" para ver o que quebrou. Continuam manuais: as partidas dos robôs, o duelo em dois navegadores, as salas 3v3 e o modo instalável (`node testes/test_pwa.js`, com o jogo na porta 8000). A tabela completa de qual teste rodar para cada parte está no [AGENTS.md](AGENTS.md).
 
