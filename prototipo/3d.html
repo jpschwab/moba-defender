@@ -40,6 +40,7 @@
   <button id="b-pausa" aria-pressed="false">Pausar</button>
   <button id="b-sombra" aria-pressed="true">Sombras</button>
   <button id="b-arte" aria-pressed="true">Arte nos bichos</button>
+  <button id="b-cen" aria-pressed="true">Cenário 3D</button>
   <button id="b-carga">Teste de carga (Survival, rodada 100)</button>
   <button id="b-novo">Partida nova</button>
 </div>
@@ -49,6 +50,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 1. as regras: o mesmo bloco do jogo, lido do index.html (nada copiado)
 const html = await (await fetch('../index.html')).text();
@@ -90,30 +92,102 @@ function desenhaChao() {
   const linha = (pts, larg, estilo, alfa = 1) => { c.save(); c.globalAlpha = alfa; c.strokeStyle = estilo; c.lineWidth = larg; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); c.restore(); };
   for (const L of SIM.LANES) { linha(L.pts, 92, 'rgba(20,14,8,.35)'); linha(L.pts, 78, estrada ? padrao(estrada, 220) : '#8a7550'); }
   linha(SIM.RIVER.pts, 120, '#1d4a6a'); linha(SIM.RIVER.pts, 90, '#2f7aa6'); linha(SIM.RIVER.pts, 40, '#5fb2d8', .5);
-  for (const s of SIM.SOCKETS) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(s.x, s.y + 3, 27, 0, 7); c.fill(); c.fillStyle = '#8c8577'; c.beginPath(); c.arc(s.x, s.y, 25, 0, 7); c.fill(); c.strokeStyle = '#d8c8a0'; c.lineWidth = 2; c.stroke(); }
+  for (const s of SIM.SOCKETS) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.arc(s.x + 4, s.y + 5, 32, 0, 7); c.fill(); } // a sombra do pedestal; o pedestal é 3D
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t;
 }
 const chao = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: desenhaChao(), roughness: .95 }));
 chao.rotation.x = -Math.PI / 2; chao.position.set(W / 2, 0, H / 2); chao.receiveShadow = true; cena.add(chao);
 const borda = new THREE.Mesh(new THREE.BoxGeometry(W + 40, 30, H + 40), new THREE.MeshStandardMaterial({ color: '#3a2e22' })); borda.position.set(W / 2, -16, H / 2); cena.add(borda);
 
-// 5. cenário fixo: Núcleo (cristal), portal dos inimigos e árvores da arte atual, longe das estradas e do rio
-const nucleo = new THREE.Group();
-const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(34), new THREE.MeshStandardMaterial({ color: '#7fd8ff', emissive: '#2a7aa8', emissiveIntensity: .8, roughness: .2, metalness: .1, flatShading: true }));
-cristal.scale.y = 1.7; cristal.position.y = 92; cristal.castShadow = true;
-const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(46, 58, 28, 8), new THREE.MeshStandardMaterial({ color: '#6b6458', flatShading: true })); pedestal.position.y = 14; pedestal.castShadow = pedestal.receiveShadow = true;
-nucleo.add(pedestal, cristal); nucleo.position.set(SIM.BASE.x, 0, SIM.BASE.y); cena.add(nucleo);
-const portal = new THREE.Mesh(new THREE.TorusGeometry(70, 12, 10, 32), new THREE.MeshStandardMaterial({ color: '#4a1a5a', emissive: '#a03aff', emissiveIntensity: 1.2 }));
-portal.position.set(SIM.SPAWN.x, 80, SIM.SPAWN.y); portal.rotation.y = .8; cena.add(portal);
-const longe = (x, y, d) => { for (const L of [...SIM.LANES, SIM.RIVER]) for (let i = 0; i < L.pts.length; i += 3) { const [px, py] = L.pts[i]; if ((px - x) ** 2 + (py - y) ** 2 < d * d) return false; } return true; };
-{ let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; // sementes fixas: o mesmo cenário sempre
-  const arvores = [...Array(8)].map((_, i) => tex(`../arte/mapa/arvore${i}.webp`));
-  for (let n = 0, tent = 0; n < 130 && tent < 4000; tent++) {
-    const x = rnd() * W, y = rnd() * H; if (!longe(x, y, 125) || SIM.SOCKETS.some(o => (o.x - x) ** 2 + (o.y - y) ** 2 < 75 * 75)) continue;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: arvores[n % 8], alphaTest: .5 })), tam = 62 + rnd() * 40;
-    sp.scale.set(tam, tam * 1.07, 1); sp.center.set(.5, .05); sp.position.set(x, 0, y); cena.add(sp); n++;
+// 5. cenário: o mesmo do jogo 2D (a função mkDecor do index.html, lida como as regras), em 3D low-poly.
+//    Cada tipo (árvore redonda, pinheiro, pedra, coluna…) é montado uma vez só, com cor por vértice, e desenhado de uma vez para todas as cópias (instancing).
+const fonteDecor = html.slice(html.indexOf('function mkDecor()'), html.indexOf('\nlet DECOR'));
+const sd = document.createElement('script'); sd.textContent = `window.DECOR3D = (() => { const { W, H, RIVER, SOCKETS, CAMPS, LAIR, BASE, SPAWN } = SIM; ${fonteDecor}; return mkDecor(); })();`; document.head.append(sd);
+const DECOR = window.DECOR3D || [];
+const Gc = (rt, rb, h, n = 8) => new THREE.CylinderGeometry(rt, rb, h, n), Gi = r => new THREE.IcosahedronGeometry(r, 0), Gd = r => new THREE.DodecahedronGeometry(r, 0), Go = r => new THREE.OctahedronGeometry(r, 0);
+const Gk = (r, h, n = 7) => new THREE.ConeGeometry(r, h, n), Gb = (x, y, z) => new THREE.BoxGeometry(x, y, z), Gs = (r, n = 7) => new THREE.SphereGeometry(r, n, Math.max(4, n - 2)), Gt = (r, t, arco = Math.PI * 2) => new THREE.TorusGeometry(r, t, 6, 14, arco);
+function P(geo, cor, [x, y, z] = [0, 0, 0], [sx, sy, sz] = [1, 1, 1], [rx, ry, rz] = [0, 0, 0]) { // uma peça: forma, cor, posição, escala e giro
+  const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z);
+  const c = new THREE.Color(cor), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g;
+}
+const TRONCO = '#6b4a2e';
+const redonda = (a, b) => [P(Gc(5, 7.5, 42, 6), TRONCO, [0, 21, 0]), P(Gi(30), a, [0, 62, 0], [1, .82, 1]), P(Gi(22), b, [-17, 52, 7]), P(Gi(20), b, [16, 55, -6]), P(Gi(17), a, [3, 82, 2])];
+const MODELOS = { // [peças sólidas, peças que brilham, escala de referência do jogo 2D]
+  arvore0: [redonda('#3f7a3a', '#52913f'), [], .9], arvore4: [redonda('#4a8236', '#5f9c45'), [], .9], arvore6: [redonda('#356f3a', '#4a8a45'), [], .9], arvore7: [redonda('#3c7636', '#56944a'), [], .9],
+  arvore5: [redonda('#e2702a', '#f39a3a'), [], .9],
+  arvore2: [[P(Gc(4.5, 7, 40, 6), '#5a3a2a', [0, 20, 0]), P(Gi(26), '#f2a2c8', [0, 60, 0], [1.1, .8, 1]), P(Gi(18), '#e77fb2', [-16, 52, 5]), P(Gi(17), '#f7bcd8', [15, 55, -4]), P(Gi(14), '#e77fb2', [2, 76, 2])], [], .9],
+  arvore1: [[P(Gc(4, 6, 26, 6), '#5a3e26', [0, 13, 0]), P(Gk(30, 42), '#2d5634', [0, 42, 0]), P(Gk(24, 34), '#34663a', [0, 64, 0]), P(Gk(16, 28), '#3c7642', [0, 85, 0])], [], .9],
+  arvore3: [[P(Gc(4, 8, 64, 5), '#56442f', [0, 32, 0], [1, 1, 1], [0, 0, .14]), P(Gc(2, 3.5, 32, 4), '#56442f', [12, 60, 0], [1, 1, 1], [0, 0, -.95]), P(Gc(2, 3.5, 28, 4), '#56442f', [-11, 52, 5], [1, 1, 1], [.2, 0, .95]), P(Gd(7), '#4d6b2e', [0, 4, 0], [2, .5, 2])], [], .9],
+  deco0: [[P(Gd(16), '#7d7f7a', [0, 10, 0], [1.2, .8, 1]), P(Gd(11), '#6f726c', [19, 7, 6]), P(Gd(9), '#868a82', [-16, 6, -4]), P(Gd(10), '#5d7d3a', [0, 17, 0], [1.1, .35, 1])], [], .45],
+  deco1: [[P(Gd(8), '#8a8c86', [0, 5, 0], [1.3, .7, 1]), P(Gd(6), '#7a7c76', [12, 4, 5]), P(Gd(5), '#969890', [-11, 3, -3]), P(Gd(4), '#8a8c86', [3, 3, 11])], [], .45],
+  deco2: [[P(Gi(18), '#3f7a34', [0, 14, 0], [1.25, .8, 1]), P(Gi(12), '#529240', [11, 18, 5]), P(Gi(11), '#468538', [-10, 16, -6])], [], .45],
+  deco3: [[P(Gi(17), '#3d6e30', [0, 13, 0], [1.25, .75, 1]), ...[[0, 24, 0], [10, 20, 6], [-9, 21, -5], [6, 22, -9], [-6, 19, 9]].map(p => P(Gs(4, 5), '#9a5ad8', p))], [], .45],
+  deco4: [[P(Gc(20, 22, 4, 8), '#4a7a34', [0, 2, 0]), ...[[-10, 8, 2, '#e04040'], [6, 9, -6, '#f0d040'], [12, 7, 7, '#e04040'], [-3, 9, -11, '#f08a30'], [-13, 7, -6, '#f0d040'], [3, 8, 10, '#e05a8a']].map(([x, y, z, c]) => P(Gs(3.5, 5), c, [x, y, z]))], [], .45],
+  deco5: [[P(Gc(9, 9, 52, 8), TRONCO, [0, 9, 0], [1, 1, 1], [0, 0, Math.PI / 2]), P(Gc(8.5, 8.5, 1, 8), '#c8a878', [26.5, 9, 0], [1, 1, 1], [0, 0, Math.PI / 2]), P(Gs(4, 6), '#e07a3a', [8, 19, 3], [1, .6, 1]), P(Gs(3, 6), '#e07a3a', [-6, 18, -2], [1, .6, 1])], [], .45],
+  deco6: [[P(Gd(9), '#6a6e78', [0, 4, 0], [1.4, .5, 1])], [P(Go(6), '#8fe2ff', [0, 16, 0], [1, 2.4, 1]), P(Go(4.5), '#6fc8ff', [7, 11, 3], [1, 2, 1], [0, 0, -.4]), P(Go(4), '#a8ecff', [-6, 10, -2], [1, 2, 1], [0, 0, .4])], .45],
+  deco7: [[P(Gc(12, 15, 16, 8), TRONCO, [0, 8, 0]), P(Gc(11.6, 11.6, 1, 8), '#c8a878', [0, 16.5, 0]), P(Gc(3, 5, 10, 4), TRONCO, [14, 3, 0], [1, 1, 1], [0, 0, -1.2])], [], .45],
+  deco8: [[...[[0, 0], [6, 4], [-5, 3], [3, -6], [-7, -4], [9, -2]].flatMap(([x, z], i) => [P(Gc(.9, 1.4, 36 + i * 2, 4), '#6f8a3a', [x, 18 + i, z]), P(Gc(2.4, 2.4, 7, 5), '#6b3e22', [x, 34 + i * 2, z])])], [], .42],
+  deco9: [[...[[0, 0, 1], [9, 4, .7], [-7, -3, .8]].flatMap(([x, z, s]) => [P(Gc(2.5 * s, 3 * s, 9 * s, 6), '#eee0c8', [x, 4.5 * s, z]), P(Gs(7 * s, 7), '#b05a3a', [x, 9 * s, z], [1, .55, 1])])], [], .45],
+  deco10: [[P(Gi(15), '#34472a', [0, 11, 0], [1.3, .7, 1]), ...[[8, 17, 4], [-7, 15, -4], [2, 18, -8], [-9, 13, 7]].map(p => P(Gs(3, 5), '#7a2a5a', p))], [], .45],
+  deco11: [[P(Gs(12, 7), '#7c7a74', [0, 5, 0], [1.3, .45, 1]), P(Gs(9, 7), '#8a8882', [0, 13, 0], [1.3, .45, 1]), P(Gs(6.5, 7), '#7c7a74', [0, 20, 0], [1.3, .5, 1])], [], .42],
+  ruina0: [[P(Gb(28, 7, 28), '#cfc8b8', [0, 3.5, 0]), P(Gc(9, 10, 60, 10), '#e2dccb', [0, 37, 0]), P(Gb(25, 8, 25), '#d8d0bf', [0, 71, 0]), P(Gc(10.4, 10.4, 16, 10), '#5d7d3a', [0, 22, 0], [1, 1, 1], [0, .4, 0])], [], .6],
+  ruina1: [[P(Gb(15, 66, 15), '#8a8670', [-27, 33, 0]), P(Gb(15, 66, 15), '#8a8670', [27, 33, 0]), P(Gt(27, 7.5, Math.PI), '#8a8670', [0, 66, 0]), P(Gb(16, 10, 16), '#5d7d3a', [-27, 5, 0])], [], .6],
+  ruina2: [[P(Gb(30, 10, 22), '#6f6a60', [0, 5, 0]), P(Gb(20, 34, 14), '#6f7a5a', [0, 27, 0]), P(Gd(8), '#6f7a5a', [0, 50, 0]), P(Gb(4, 40, 4), '#5a5e52', [13, 30, 4], [1, 1, 1], [0, 0, .1])], [], .6],
+  ruina3: [[P(Gc(10, 14, 22, 8), '#6f6a60', [0, 11, 0]), P(Gc(17, 10, 9, 10), '#4a4640', [0, 26, 0])], [P(Gk(9, 20, 6), '#ffa030', [0, 38, 0]), P(Gk(5.5, 14, 6), '#ffe080', [0, 36, 0])], .6],
+  ruina4: [[P(Gc(9, 9, 62, 10), '#e2dccb', [0, 9, 0], [1, 1, 1], [0, .3, Math.PI / 2]), P(Gb(10, 7, 8), '#d8d0bf', [24, 3.5, 18], [1, 1, 1], [0, .7, 0]), P(Gb(7, 5, 6), '#d8d0bf', [-20, 2.5, 16])], [], .6],
+  ruina5: [[P(Gb(46, 18, 16), '#8a7a5a', [0, 9, 0]), P(Gb(30, 16, 15), '#7e6f52', [-6, 26, 0]), P(Gb(14, 12, 14), '#8a7a5a', [10, 40, 0]), P(Gb(48, 5, 17), '#5d7d3a', [0, 1, 0])], [], .6],
+  ruina6: [[P(Gc(6, 12, 76, 4), '#2e3448', [0, 38, 0], [1, 1, 1], [0, Math.PI / 4, 0])], [P(Gb(2.5, 44, 1), '#6ab0ff', [0, 40, 9.2], [1, 1, 1], [-.07, 0, 0])], .6],
+  ruina7: [[P(Gc(1.6, 1.6, 74, 5), '#5a3e26', [0, 37, 0]), P(Gb(1, 28, 26), '#2a4a9a', [0, 58, 13]), P(Gb(1.2, 6, 26), '#e8c040', [0, 49, 13])], [], .6],
+};
+const matSolido = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .85 }), matBrilho = new THREE.MeshBasicMaterial({ vertexColors: true });
+const cenario3d = new THREE.Group(), cenarioArte = new THREE.Group(); cena.add(cenario3d, cenarioArte);
+{ const porTipo = {}; let s = 3; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const d of DECOR) (porTipo[d.k] ||= []).push(d);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eixo = new THREE.Vector3(0, 1, 0);
+  for (const [k, lista] of Object.entries(porTipo)) {
+    const M = MODELOS[k]; if (!M) continue; const [solidas, brilhos, ref] = M;
+    for (const [pecas, mat, sombra] of [[solidas, matSolido, true], [brilhos, matBrilho, false]]) {
+      if (!pecas.length) continue; const geo = mergeGeometries(pecas), inst = new THREE.InstancedMesh(geo, mat, lista.length);
+      lista.forEach((d, i) => { const e = d.s / ref; q.setFromAxisAngle(eixo, ((d.x * 7 + d.y * 13) % 628) / 100); m.compose(new THREE.Vector3(d.x, 0, d.y), q, new THREE.Vector3(e, e, e)); inst.setMatrixAt(i, m); });
+      inst.castShadow = sombra; inst.receiveShadow = true; cenario3d.add(inst);
+    }
+  }
+  // o mesmo cenário com a arte 2D em pé (para comparar)
+  const TAM = { arvore: 127, deco: 76, ruina: 116 };
+  for (const d of DECOR) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(`../arte/mapa/${d.k}.webp`), alphaTest: .5 })), t = TAM[d.k.replace(/\d+$/, '')] * d.s; sp.scale.set(t, t, 1); sp.center.set(.5, .05); sp.position.set(d.x, 0, d.y); cenarioArte.add(sp); }
+  cenarioArte.visible = false;
+}
+// encaixes das torres: pedestal de pedra octogonal (no morro, sobre um monte de grama; no altar, pedra escura com anel dourado)
+const ENC_TOPO = 9;
+{ const tipos = { normal: [[P(Gc(26, 29, 9, 8), '#6f7480', [0, 4.5, 0]), P(Gc(21, 21, 1, 8), '#8f95a3', [0, 9.4, 0])], []],
+    hill: [[P(Gc(26, 38, 8, 10), '#4f7a3a', [0, 0, 0]), P(Gc(24, 27, 9, 8), '#7a7f88', [0, 4.5, 0]), P(Gc(19.5, 19.5, 1, 8), '#9aa0ac', [0, 9.4, 0])], []],
+    altar: [[P(Gc(27, 30, 9, 8), '#2a2830', [0, 4.5, 0])], [P(Gt(19, 1.6), '#f0c050', [0, 9.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), P(Go(3.5), '#ffd860', [24, 14, 0], [1, 1.6, 1]), P(Go(3.5), '#ffd860', [-24, 14, 0], [1, 1.6, 1]), P(Go(3.5), '#ffd860', [0, 14, 24], [1, 1.6, 1]), P(Go(3.5), '#ffd860', [0, 14, -24], [1, 1.6, 1])]] };
+  const m = new THREE.Matrix4();
+  for (const [k, [sol, bri]] of Object.entries(tipos)) {
+    const lista = SIM.SOCKETS.filter(o => (o.bonus === 'hill' || o.bonus === 'altar' ? o.bonus : 'normal') === k); if (!lista.length) continue;
+    for (const [pecas, mat] of [[sol, matSolido], [bri, matBrilho]]) { if (!pecas.length) continue; const inst = new THREE.InstancedMesh(mergeGeometries(pecas), mat, lista.length); lista.forEach((o, i) => inst.setMatrixAt(i, m.makeTranslation(o.x, 0, o.y))); inst.castShadow = inst.receiveShadow = true; cena.add(inst); }
   }
 }
+// Núcleo: cristal sobre pedestal de mármore com anel dourado
+const nucleo = new THREE.Group();
+const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(30), new THREE.MeshStandardMaterial({ color: '#8fe0ff', emissive: '#2a8ac8', emissiveIntensity: .9, roughness: .15, flatShading: true }));
+cristal.scale.y = 1.8; cristal.position.y = 86; cristal.castShadow = true;
+const pedestal = new THREE.Mesh(mergeGeometries([P(Gc(50, 56, 12, 10), '#d8d0c0', [0, 6, 0]), P(Gc(40, 46, 12, 10), '#e8e2d4', [0, 18, 0]), P(Gt(41, 3), '#e0b050', [0, 24, 0], [1, 1, 1], [Math.PI / 2, 0, 0]), P(Gc(14, 22, 20, 8), '#d8d0c0', [0, 34, 0])]), matSolido);
+pedestal.castShadow = pedestal.receiveShadow = true;
+const brilhoNucleo = new THREE.Mesh(mergeGeometries([P(Go(5), '#9feaff', [44, 34, 0], [1, 2, 1]), P(Go(5), '#9feaff', [-44, 34, 0], [1, 2, 1]), P(Go(5), '#9feaff', [0, 34, 44], [1, 2, 1]), P(Go(5), '#9feaff', [0, 34, -44], [1, 2, 1])]), matBrilho);
+nucleo.add(pedestal, cristal, brilhoNucleo); nucleo.position.set(SIM.BASE.x, 0, SIM.BASE.y); cena.add(nucleo);
+// portal dos inimigos: arco de pedra escura com o redemoinho vermelho, de frente para as estradas
+const portal = new THREE.Group();
+portal.add(new THREE.Mesh(mergeGeometries([P(Gb(22, 92, 22), '#3e3846', [-50, 46, 0]), P(Gb(22, 92, 22), '#3e3846', [50, 46, 0]), P(Gt(50, 13, Math.PI), '#3e3846', [0, 92, 0]), P(Gb(130, 10, 34), '#2e2a34', [0, 5, 0]), P(Gc(2, 2, 60, 5), '#4a2a1a', [-72, 30, 0]), P(Gb(1, 30, 18), '#8a1a2a', [-72, 44, 9])]), matSolido));
+const redemoinho = new THREE.Mesh(new THREE.CircleGeometry(42, 24), new THREE.MeshBasicMaterial({ color: '#ff4a2a', side: THREE.DoubleSide })); redemoinho.position.y = 82;
+const redemoinho2 = new THREE.Mesh(new THREE.RingGeometry(14, 30, 24, 1, 0, Math.PI * 1.4), new THREE.MeshBasicMaterial({ color: '#ffb040', side: THREE.DoubleSide })); redemoinho2.position.set(0, 82, .5);
+portal.add(redemoinho, redemoinho2); portal.children[0].castShadow = true;
+portal.position.set(SIM.SPAWN.x, 0, SIM.SPAWN.y); portal.rotation.y = Math.atan2(SIM.SPAWN.x - W / 2, SIM.SPAWN.y - H / 2) + Math.PI; cena.add(portal);
+// rio: uma faixa de água por cima da textura, que brilha com o sol
+{ const pts = SIM.RIVER.pts, pos = [], idx = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * 48, ny = dx / l * 48; pos.push(pts[i][0] + nx, 1.2, pts[i][1] + ny, pts[i][0] - nx, 1.2, pts[i][1] - ny); if (i) { const j = i * 2; idx.push(j - 2, j - 1, j, j - 1, j + 1, j); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const agua = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#2f86b8', roughness: .12, metalness: .35, transparent: true, opacity: .82, side: THREE.DoubleSide })); agua.receiveShadow = true; cena.add(agua); }
 
 // 6. torres em 3D simples: base de pedra + corpo e topo na cor do tipo; mais alta a cada nível
 const COR = { sentinel: '#c8a050', cannon: '#8a8a92', glacial: '#7fd0ff', storm: '#b08aff', lance: '#ff9a5a' };
@@ -173,7 +247,7 @@ const vivos = new Map(); // objeto da regra → objeto 3D
 function novaPartida(modo = 'classico') { for (const G of vivos.values()) cena.remove(G); vivos.clear(); g = SIM.newGame('kaela', modo, 7, 'normal'); }
 function sincroniza() {
   const vistos = new Set(), usa = (u, faz, ajusta) => { let G = vivos.get(u); if (!G) { G = faz(u); vivos.set(u, G); cena.add(G); } ajusta(G, u); vistos.add(u); };
-  for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, 0, t.y); return G; }, ajustaTorre);
+  for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, ENC_TOPO, t.y); return G; /* em cima do pedestal */ }, ajustaTorre);
   usa(g.hero, u => fazUnidade(u, '#5ab4ff'), ajustaUnidade);
   for (const e of g.enemies) usa(e, u => fazUnidade(u, '#d85a4a'), ajustaUnidade);
   for (const m of g.neutrals || []) usa(m, u => fazUnidade(u, '#a88a5a'), ajustaUnidade);
@@ -185,10 +259,10 @@ function sincroniza() {
 
 // 10. mouse: clique no chão (ou num inimigo) manda o campeão; com uma torre escolhida, clique num encaixe constrói
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ponto = new THREE.Vector3();
-const anel = new THREE.Mesh(new THREE.RingGeometry(26, 32, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: .8 })); anel.position.y = 1.5; cena.add(anel);
+const anel = new THREE.Mesh(new THREE.RingGeometry(26, 32, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: .8 })); anel.position.y = ENC_TOPO + 1; cena.add(anel);
 const noChao = ev => { mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, cam); return ray.ray.intersectPlane(plano, ponto) ? { x: ponto.x, y: ponto.z } : null; };
 const encaixe = p => p && SIM.SOCKETS.find(s => (s.x - p.x) ** 2 + (s.y - p.y) ** 2 < 32 * 32);
-R.domElement.addEventListener('pointermove', ev => { const s = encaixe(noChao(ev)); anel.visible = !!s && !SIM.towerAt(g, s.id); if (s) anel.position.set(s.x, 1.5, s.y); });
+R.domElement.addEventListener('pointermove', ev => { const s = encaixe(noChao(ev)); anel.visible = !!s && !SIM.towerAt(g, s.id); if (s) anel.position.set(s.x, ENC_TOPO + 1, s.y); });
 let desce = null; R.domElement.addEventListener('pointerdown', ev => { if (ev.button === 0) desce = [ev.clientX, ev.clientY]; });
 R.domElement.addEventListener('pointerup', ev => {
   if (ev.button !== 0 || !desce || Math.hypot(ev.clientX - desce[0], ev.clientY - desce[1]) > 6) return; desce = null;
@@ -216,6 +290,7 @@ $('b-pausa').onclick = () => { pausa = !pausa; $('b-pausa').setAttribute('aria-p
 $('b-sombra').onclick = () => { R.shadowMap.enabled = !R.shadowMap.enabled; cena.traverse(o => { if (o.material) o.material.needsUpdate = true; }); $('b-sombra').setAttribute('aria-pressed', R.shadowMap.enabled); };
 $('b-arte').onclick = () => { comArte = !comArte; $('b-arte').setAttribute('aria-pressed', comArte); for (const [u, G] of vivos) if (G.userData.corpo && !u.k) { cena.remove(G); vivos.delete(u); } };
 $('b-novo').onclick = () => novaPartida();
+$('b-cen').onclick = () => { cenario3d.visible = !cenario3d.visible; cenarioArte.visible = !cenario3d.visible; $('b-cen').setAttribute('aria-pressed', cenario3d.visible); };
 $('b-carga').onclick = () => cargaSurvival(); // o mesmo cenário da auditoria: 60 torres melhoradas e a rodada 100 do Survival na 3×
 function cargaSurvival() {
   novaPartida('survival'); g.gold = 1e9; g.hero.lvl = 30; let n = 0;
@@ -230,7 +305,7 @@ let ultimo = performance.now(), quadros = [], acum = 0;
 R.setAnimationLoop(() => {
   const agora = performance.now(), dt = Math.min(.1, (agora - ultimo) / 1000); ultimo = agora;
   if (!pausa && g.state === 'play') { let rem = dt * vel; while (rem > 1e-6) { const h = Math.min(rem, 1 / 60); SIM.step(g, h); rem -= h; } }
-  sincroniza(); cristal.rotation.y += dt * .6; portal.rotation.z += dt;
+  sincroniza(); cristal.rotation.y += dt * .6; redemoinho2.rotation.z -= dt * 2;
   ctl.update(); R.render(cena, cam);
   quadros.push(performance.now() - agora); if (quadros.length > 120) quadros.shift(); acum += dt;
   if (acum > .5) { acum = 0; const fps = Math.round(1000 / Math.max(1, quadros.reduce((a, b) => a + b, 0) / quadros.length)), real = Math.round(1 / Math.max(dt, 1e-3));
