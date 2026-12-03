@@ -41,6 +41,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Tela (teclas, câmera, controle, tutorial, som, cronômetro, níveis)
         run: node testes/test_tela.js index.html
+      - name: Duelo online (versão na largada, aviso do que ficou diferente)
+        run: node testes/test_sincronia.js index.html
 
   servidor:
     name: Servidor de salas
