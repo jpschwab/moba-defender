@@ -4032,7 +4032,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v87'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v88'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4041,6 +4041,7 @@ const SALA_URL = (() => { // ?salas=http://localhost:8787 troca o servidor, só 
   try { const q = new URLSearchParams(location.search).get('salas'); if (q && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return q; } catch {}
   return SALA_SERVIDOR;
 })();
+const MQTT_SRI = 'sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W'; // impressão do mqtt.min.js do pacote oficial mqtt@5.10.1 (npm): o navegador só roda o arquivo se ele for exatamente esse
 const MQTT_LIB = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', MQTT_URL = 'wss://broker.emqx.io:8084/mqtt', SALA_OK = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
 const SALA_ERR = { semsala: 'Não achei essa sala. Confira o código com quem criou e se a pessoa ainda está com a sala aberta.', cheia: 'Essa sala já tem dois jogadores. Peça um código novo para quem criou.',
   rede: 'Sem conexão com o servidor de salas. Confira a internet e tente de novo. Dentro do Claude essa ligação é bloqueada: para jogar com um amigo, os dois abrem o jogo pelo endereço do site.' };
@@ -4066,7 +4067,7 @@ function salaWs(code, host, me) { // servidor de salas próprio: ele mesmo só a
   });
 }
 async function salaMqtt(code, host, me) { // reserva: servidor MQTT público; cada lado fala no seu tópico e ouve o do outro
-  try { if (!window.mqtt) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = MQTT_LIB; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); }
+  try { if (!window.mqtt) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.integrity = MQTT_SRI; sc.crossOrigin = 'anonymous'; sc.src = MQTT_LIB; sc.onload = ok; sc.onerror = no; document.head.append(sc); }); }
   catch { return { erro: 'rede', log: 'a biblioteca do servidor público não carregou' }; }
   const base = 'mobadefender/sala/' + code + '/', falo = base + (host ? 'h' : 'g'), ouco = base + (host ? 'g' : 'h');
   return new Promise(done => {
@@ -4238,7 +4239,9 @@ function duelExec(c, V) { // roda um comando de um time, no ponto de vista dele;
     else if (k === 'sell') { const t = tw(); if (t) SIM0.sell(V, t); }
     else if (k === 'stop') SIM0.stop(V);
     else if (k === 'mode') { const t = tw(); if (t && typeof b === 'string' && Object.hasOwn(MODES, b)) t.mode = b; }
-    else if (k === 'buyItem' || k === 'sellItem' || k === 'pickTalent') { if (typeof a === 'string' || num(a)) SIM0[k](V, a); }
+    else if (k === 'buyItem') { if (typeof a === 'string' && Object.hasOwn(SIM.ITEMS, a)) SIM0.buyItem(V, a); } // só item que existe
+    else if (k === 'sellItem') { if (Number.isInteger(a) && a >= 0 && a < SIM.ITEM_SLOTS) SIM0.sellItem(V, a); } // só um espaço do inventário
+    else if (k === 'pickTalent') { if (typeof a === 'string' && Object.hasOwn(SIM.TALENT_BY_ID, a)) SIM0.pickTalent(V, a); } // só talento que existe
     else if (k === 'cast') { if (SIM.SLOTS.includes(a)) { if (b == null) SIM0.cast(V, a); else if (num(b) && num(d)) SIM0.cast(V, a, b, d); } }
     else if (k === 'orderAt' || k === 'attackMove') { if (num(a) && num(b)) SIM0[k](V, a, b, k === 'orderAt' && (num(d) || (typeof d === 'string' && d.length < 20)) ? d : undefined); }
   } catch (err) { console.warn('comando recusado', k, err); }
