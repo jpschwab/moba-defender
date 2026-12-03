@@ -2817,12 +2817,21 @@ function drawBanner(c, f) { // tela virtual de 1280 de largura, fixa
   c.restore();
 }
 
+const chao = { cv: document.createElement('canvas'), k: '', k0: '', bg: null }; // o chão já reduzido para a câmera atual
 function draw() {
   let c = R3 ? T3.dctx : wctx; // o mundo vai para o quadro wcv e a tela recebe a projeção; no 3D, só a camada do chão, em quadro menor
   const PW = c.canvas.width, PH = c.canvas.height;
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (R3) c.clearRect(0, 0, PW, PH); // no 3D o chão é da cena; aqui fica só o que se pinta sobre ele
-  else { c.fillStyle = '#071018'; c.fillRect(0, 0, PW, PH); if (bg) c.drawImage(bg, cam.x * BG_S, cam.y * BG_S, PW / cam.z * BG_S, PH / cam.z * BG_S, 0, 0, PW, PH); }
+  else { // o chão: reduzir o cenário para a escala da câmera é a parte mais cara do quadro; com a câmera parada, copia o chão já reduzido
+    const k = bg && `${cam.x},${cam.y},${cam.z},${PW},${PH}`;
+    if (k && k === chao.k && chao.bg === bg) c.drawImage(chao.cv, 0, 0);
+    else {
+      c.fillStyle = '#071018'; c.fillRect(0, 0, PW, PH); if (bg) c.drawImage(bg, cam.x * BG_S, cam.y * BG_S, PW / cam.z * BG_S, PH / cam.z * BG_S, 0, 0, PW, PH);
+      if (k && k === chao.k0) { chao.cv.width = PW; chao.cv.height = PH; chao.cv.getContext('2d', { alpha: false }).drawImage(c.canvas, 0, 0); chao.k = k; chao.bg = bg; } // parada há 2 quadros: guarda
+      chao.k0 = k;
+    }
+  }
   const j = shake > 0 && !reduceMotion ? shake * 6 : 0, z = cam.z * (R3 ? T3.DS : 1);
   baseT = [z, -cam.x * z + (Math.random() - .5) * j * z, -cam.y * z + (Math.random() - .5) * j * z]; c.setTransform(z, 0, 0, z, baseT[1], baseT[2]);
 
@@ -4023,7 +4032,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v86'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v87'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
