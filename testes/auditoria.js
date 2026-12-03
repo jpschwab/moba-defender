@@ -40,10 +40,10 @@ function seguranca() {
   const evals = [...html.matchAll(/\beval\(|new Function\(|set(Timeout|Interval)\(\s*['"`]/g)].length;
   item('eval / new Function / timer com texto', evals ? '❌' : '✅', evals ? `${evals} ocorrência(s)` : 'nenhum', evals);
   // 2. endereços externos: só os conhecidos
-  const conhecidos = /^(https:\/\/fonts\.googleapis\.com|https:\/\/unpkg\.com\/mqtt@[\d.]+\/|wss:\/\/broker\.emqx\.io|https:\/\/moba-salas\.rafael-mj\.workers\.dev|http:\/\/www\.w3\.org\/2000\/svg|http:\/\/localhost)/;
+  const conhecidos = /^(https:\/\/unpkg\.com\/mqtt@[\d.]+\/|wss:\/\/broker\.emqx\.io|https:\/\/moba-salas\.rafael-mj\.workers\.dev|http:\/\/www\.w3\.org\/2000\/svg|http:\/\/localhost)/;
   const urls = [...new Set([...html.matchAll(/(?:https?|wss?):\/\/[a-zA-Z0-9.\-]+(?::\d+)?[^\s'"`)<>]*/g)].map(m => m[0]))];
   const estranhos = urls.filter(u => !conhecidos.test(u));
-  item('Endereços externos no jogo', estranhos.length ? '❌' : '✅', estranhos.length ? 'desconhecidos: ' + estranhos.join(', ') : `${urls.length}, todos conhecidos (fontes, salas, reserva MQTT)`, urls.length);
+  item('Endereços externos no jogo', estranhos.length ? '❌' : '✅', estranhos.length ? 'desconhecidos: ' + estranhos.join(', ') : `${urls.length}, todos conhecidos (servidor de salas e reserva MQTT)`, urls.length);
   // 3. código de terceiros carregado na hora, sem conferência de integridade
   const scriptsDin = [...html.matchAll(/createElement\('script'\)[^;]*;[^\n]*/g)].map(m => m[0]);
   const semIntegridade = scriptsDin.filter(s => !/integrity/.test(s)).length;
@@ -78,8 +78,8 @@ function seguranca() {
   item('Segredos no repositório', vazados.length ? '❌' : '✅', vazados.length ? vazados.join(', ') : `nenhum em ${arquivos.length} arquivos de texto`, vazados.length);
   // 11. service worker
   const sw = fs.existsSync(path.join(RAIZ, 'sw.js')) ? fs.readFileSync(path.join(RAIZ, 'sw.js'), 'utf8') : '';
-  const swOk = sw && /searchParams\.get\('v'\)/.test(sw) && /if \(!local && !FONTES\.test/.test(sw) && /res\.ok \|\| res\.type === 'opaque'/.test(sw) && /req\.method !== 'GET'/.test(sw);
-  item('Service worker', swOk ? '✅' : '❌', swOk ? 'cache com o VERSAO; só GET; só a própria origem e as fontes; não guarda resposta de erro' : 'conferir sw.js');
+  const swOk = sw && /searchParams\.get\('v'\)/.test(sw) && /if \(!local\) return;/.test(sw) && /res\.ok \|\| res\.type === 'opaque'/.test(sw) && /req\.method !== 'GET'/.test(sw);
+  item('Service worker', swOk ? '✅' : '❌', swOk ? 'cache com o VERSAO; só GET; só a própria origem; não guarda resposta de erro' : 'conferir sw.js');
   // 12. servidor de salas
   const srv = fs.readFileSync(path.join(RAIZ, 'servidor/src/index.js'), 'utf8'), wr = fs.readFileSync(path.join(RAIZ, 'servidor/wrangler.toml'), 'utf8');
   const srvItens = [[/MAX_RECADO = \d+/, 'tamanho máximo de recado'], [/MAX_POR_SEG = \d+/, 'recados por segundo'], [/ENTRADAS_POR_MIN = \d+/, 'entradas por minuto'], [/VIDA_MS = /, 'sala expira'], [/CODIGO = \/\^\[A-Z0-9\]/, 'código validado'], [/origem não autorizada/, 'confere a origem']];
@@ -94,6 +94,8 @@ function seguranca() {
   item('Permissões dos fluxos do GitHub', semPerm.length ? '⚠️' : '✅', semPerm.length ? 'sem "permissions" restrito: ' + semPerm.join(', ') : perms.map(([n, p]) => `${n}: ${p}`).join(' · '));
   // 14. reserva pública
   item('Reserva pública de salas (MQTT)', '⚠️', 'quando o servidor próprio falha, os recados passam por broker.emqx.io, onde qualquer um pode ouvir (só comandos de jogo, sem dado pessoal além do apelido)');
+  const google = /fonts\.(googleapis|gstatic)\.com/.test(html);
+  item('Fontes no próprio jogo', google ? '⚠️' : '✅', google ? 'fontes vindas do Google: o IP de quem joga vai para lá a cada visita' : 'arte/fontes (licença OFL): nada é pedido ao Google');
 }
 
 // ---------------------------------------------------------------- determinismo
