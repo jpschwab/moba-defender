@@ -41,7 +41,8 @@ function seguranca() {
   item('eval / new Function / timer com texto', evals ? '❌' : '✅', evals ? `${evals} ocorrência(s)` : 'nenhum', evals);
   // 2. endereços externos: só os conhecidos
   const conhecidos = /^(https:\/\/unpkg\.com\/mqtt@[\d.]+\/|wss:\/\/broker\.emqx\.io|https:\/\/moba-salas\.rafael-mj\.workers\.dev|http:\/\/www\.w3\.org\/2000\/svg|http:\/\/localhost)/;
-  const urls = [...new Set([...html.matchAll(/(?:https?|wss?):\/\/[a-zA-Z0-9.\-]+(?::\d+)?[^\s'"`)<>]*/g)].map(m => m[0]))];
+  const cspMeta = (html.match(/<meta http-equiv=["']Content-Security-Policy["'] content="([^"]*)"/i) || [])[1] || '';
+  const urls = [...new Set([...html.replace(cspMeta, '').matchAll(/(?:https?|wss?):\/\/[a-zA-Z0-9.\-]+(?::\d+)?[^\s'"`)<>]*/g)].map(m => m[0]))];
   const estranhos = urls.filter(u => !conhecidos.test(u));
   item('Endereços externos no jogo', estranhos.length ? '❌' : '✅', estranhos.length ? 'desconhecidos: ' + estranhos.join(', ') : `${urls.length}, todos conhecidos (servidor de salas e reserva MQTT)`, urls.length);
   // 3. código de terceiros carregado na hora, sem conferência de integridade
@@ -49,8 +50,12 @@ function seguranca() {
   const semIntegridade = scriptsDin.filter(s => !/integrity/.test(s)).length;
   item('Script de terceiros sem integridade (SRI)', semIntegridade ? '⚠️' : '✅', semIntegridade ? `${semIntegridade}: a reserva MQTT carrega ${(html.match(/https:\/\/unpkg\.com\/mqtt@[\d.]+/) || ['?'])[0]} sem "integrity"` : 'todos com integrity', semIntegridade);
   // 4. Política de segurança de conteúdo
-  const csp = /http-equiv=["']Content-Security-Policy/i.test(html);
-  item('Política de segurança de conteúdo (CSP)', csp ? '✅' : '⚠️', csp ? 'presente' : 'ausente: nada limita de onde a página carrega código', csp ? 1 : 0);
+  // presente, sem curinga, sem http:/https: genérico, com object-src 'none', e só com os endereços conhecidos (ou localhost, para testar)
+  const cspDir = Object.fromEntries(cspMeta.split(';').map(d => d.trim().split(/\s+/)).filter(d => d[0]).map(([k, ...v]) => [k, v]));
+  const cspFora = Object.values(cspDir).flat().filter(v => /:\/\//.test(v) && !conhecidos.test(v) && !/^(https:\/\/unpkg\.com|wss:\/\/moba-salas\.rafael-mj\.workers\.dev|(https?|wss?):\/\/(localhost|127\.0\.0\.1)(:\*)?)$/.test(v));
+  const cspFrouxa = Object.entries(cspDir).filter(([, v]) => v.some(x => x === '*' || x === 'http:' || x === 'https:' || x === "'unsafe-eval'")).map(([k]) => k);
+  const cspProbs = [...(cspDir['default-src'] ? [] : ['sem default-src']), ...((cspDir['object-src'] || []).includes("'none'") ? [] : ["sem object-src 'none'"]), ...cspFrouxa.map(k => k + ' aberto demais'), ...cspFora.map(u => 'endereço desconhecido ' + u)];
+  item('Política de segurança de conteúdo (CSP)', !cspMeta ? '⚠️' : cspProbs.length ? '❌' : '✅', !cspMeta ? 'ausente: nada limita de onde a página carrega código' : cspProbs.length ? cspProbs.join('; ') : `presente, ${Object.keys(cspDir).length} regras, só endereços conhecidos`, cspMeta ? 1 : 0);
   // 5. innerHTML com dado que pode vir da rede, sem esc()
   const inner = html.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /innerHTML/.test(l));
   const suspeitos = inner.filter(([, l]) => /\$\{[^}]*(nick|_nick|\.no\b|d\.|m\.|msg|foe\b|o\.nick)[^}]*\}/.test(l) && !/\$\{esc\(/.test(l));
