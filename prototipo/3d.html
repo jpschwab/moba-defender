@@ -39,7 +39,8 @@
   <button id="b-vel">Velocidade 1×</button>
   <button id="b-pausa" aria-pressed="false">Pausar</button>
   <button id="b-sombra" aria-pressed="true">Sombras</button>
-  <button id="b-arte" aria-pressed="true">Arte nos bichos</button>
+  <button id="b-pers" aria-pressed="true">Personagens 3D</button>
+  <button id="b-gal" aria-pressed="false">Ver personagens</button>
   <button id="b-cen" aria-pressed="true">Cenário 3D</button>
   <button id="b-carga">Teste de carga (Survival, rodada 100)</button>
   <button id="b-novo">Partida nova</button>
@@ -51,6 +52,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { catalogo, P, Gc, Gi, Gd, Go, Gk, Gb, Gs, Gt } from './modelos.js';
 
 // 1. as regras: o mesmo bloco do jogo, lido do index.html (nada copiado)
 const html = await (await fetch('../index.html')).text();
@@ -104,13 +106,6 @@ const borda = new THREE.Mesh(new THREE.BoxGeometry(W + 40, 30, H + 40), new THRE
 const fonteDecor = html.slice(html.indexOf('function mkDecor()'), html.indexOf('\nlet DECOR'));
 const sd = document.createElement('script'); sd.textContent = `window.DECOR3D = (() => { const { W, H, RIVER, SOCKETS, CAMPS, LAIR, BASE, SPAWN } = SIM; ${fonteDecor}; return mkDecor(); })();`; document.head.append(sd);
 const DECOR = window.DECOR3D || [];
-const Gc = (rt, rb, h, n = 8) => new THREE.CylinderGeometry(rt, rb, h, n), Gi = r => new THREE.IcosahedronGeometry(r, 0), Gd = r => new THREE.DodecahedronGeometry(r, 0), Go = r => new THREE.OctahedronGeometry(r, 0);
-const Gk = (r, h, n = 7) => new THREE.ConeGeometry(r, h, n), Gb = (x, y, z) => new THREE.BoxGeometry(x, y, z), Gs = (r, n = 7) => new THREE.SphereGeometry(r, n, Math.max(4, n - 2)), Gt = (r, t, arco = Math.PI * 2) => new THREE.TorusGeometry(r, t, 6, 14, arco);
-function P(geo, cor, [x, y, z] = [0, 0, 0], [sx, sy, sz] = [1, 1, 1], [rx, ry, rz] = [0, 0, 0]) { // uma peça: forma, cor, posição, escala e giro
-  const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z);
-  const c = new THREE.Color(cor), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g;
-}
 const TRONCO = '#6b4a2e';
 const redonda = (a, b) => [P(Gc(5, 7.5, 42, 6), TRONCO, [0, 21, 0]), P(Gi(30), a, [0, 62, 0], [1, .82, 1]), P(Gi(22), b, [-17, 52, 7]), P(Gi(20), b, [16, 55, -6]), P(Gi(17), a, [3, 82, 2])];
 const MODELOS = { // [peças sólidas, peças que brilham, escala de referência do jogo 2D]
@@ -212,7 +207,7 @@ const ARTE = new Set(['soldier', 'scout', 'siege', 'griffin', 'shaman', 'golem',
 const ehHeroi = u => u === g.hero || u.hero === true || SIM.HERO_IDS.includes(u.id);
 const arteDe = u => { const k = ehHeroi(u) ? u.id : String(u.type || '').replace(/^inv_/, ''); return ARTE.has(k) ? `../arte/${k}.webp` : null; };
 const geoForma = new THREE.CapsuleGeometry(.5, .6, 4, 8), matForma = new Map();
-let comArte = true;
+let comArte = true, pers3d = true, relogio = 0, galeria = null;
 function fazUnidade(u, cor) {
   const heroi = ehHeroi(u), G = new THREE.Group(), r = heroi ? 22 : (SIM.ENEMIES[u.type]?.r || 12), alto = SIM.ENEMIES[u.type]?.flying || u.type === 'griffin';
   const sombra = new THREE.Mesh(geoSombra, matSombra); sombra.scale.set(r * 3, 1, r * 2); sombra.position.y = .6; G.add(sombra);
@@ -248,14 +243,82 @@ function novaPartida(modo = 'classico') { for (const G of vivos.values()) cena.r
 function sincroniza() {
   const vistos = new Set(), usa = (u, faz, ajusta) => { let G = vivos.get(u); if (!G) { G = faz(u); vivos.set(u, G); cena.add(G); } ajusta(G, u); vistos.add(u); };
   for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, ENC_TOPO, t.y); return G; /* em cima do pedestal */ }, ajustaTorre);
-  usa(g.hero, u => fazUnidade(u, '#5ab4ff'), ajustaUnidade);
-  for (const e of g.enemies) usa(e, u => fazUnidade(u, '#d85a4a'), ajustaUnidade);
-  for (const m of g.neutrals || []) usa(m, u => fazUnidade(u, '#a88a5a'), ajustaUnidade);
-  for (const a of g.allies || []) usa(a, u => fazUnidade(u, '#5a9ad8'), ajustaUnidade);
+  const pessoas = galeria || [g.hero, ...g.enemies, ...(g.neutrals || []), ...(g.allies || [])];
+  if (pers3d) { animaPersonagens(pessoas, relogio); barras(pessoas); anelHeroi.visible = !g.hero.dead; anelHeroi.position.set(g.hero.x, 1.4, g.hero.y); }
+  else { animaPersonagens([], relogio); barras([]); anelHeroi.visible = false; for (const u of pessoas) usa(u, v => fazUnidade(v, v === g.hero ? '#5ab4ff' : '#d85a4a'), ajustaUnidade); }
   for (const o of g.shots) usa(o, () => { const k = o.k || 'x'; matTiro[k] ||= new THREE.MeshBasicMaterial({ color: corTiro(k) }); return new THREE.Mesh(geoTiro, matTiro[k]); }, (G, o) => G.position.set(...posTiro(o)));
   for (const [u, G] of vivos) if (!vistos.has(u)) { cena.remove(G); vivos.delete(u); }
   g.events.length = 0;
 }
+
+// 9b. personagens em 3D: fichas e tamanhos lidos do jogo; cada tipo vira um grupo de InstancedMesh (um por canal), animado a cada quadro
+const tabelaArte = html.slice(html.indexOf('  const C = {'), html.indexOf('\n  };', html.indexOf('  const C = {')));
+const fichasTxt = [...tabelaArte.matchAll(/^ {4}(\w+): f => human\((\{.*\}), f\),?$/gm)].map(m => `${m[1]}: ${m[2]}`).join(',\n');
+const tam = nome => html.match(new RegExp(`const ${nome} = (\\{[^;]*\\});`))?.[1] || '{}';
+const sf = document.createElement('script'); sf.textContent = `window.FICHAS3D = (() => { const S = { skin: '#e2b48e' }; return { ${fichasTxt} }; })(); window.ESIZE3D = ${tam('ESIZE')}; window.HSIZE3D = ${tam('HSIZE')};`; document.head.append(sf);
+const CATALOGO = catalogo(window.FICHAS3D), ESIZE = window.ESIZE3D || {}, HSIZE = window.HSIZE3D || {};
+const tipoDe = u => ehHeroi(u) ? u.id : String(u.type || '').replace(/^inv_/, '');
+const alturaDe = (k, u) => Math.min(150, 1.5 * (ehHeroi(u) || SIM.HERO_IDS.includes(k) ? (HSIZE[k] || 62) * 1.05 : (ESIZE[k] || 50) * .95) * ({ quadrupede: .85, voador: .85, serpente: .8, carro: .9 }[CATALOGO[k]?.tipo] || 1));
+const RIGS = new Map(); // tipo → { modelo, partes: [{ canal, inst }], cap }
+const matPers = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .75 });
+function rigDe(k) {
+  if (RIGS.has(k)) return RIGS.get(k); const modelo = CATALOGO[k] || CATALOGO.soldier, partes = [];
+  for (const [nome, C] of Object.entries(modelo.canais)) for (const [pecas, mat, sombra] of [[C.sol, matPers, true], [C.bri, matBrilho, false]]) {
+    if (!pecas.length) continue; const inst = new THREE.InstancedMesh(mergeGeometries(pecas), mat, 8); inst.count = 0; inst.frustumCulled = false; inst.castShadow = sombra; cena.add(inst); partes.push({ nome, piv: C.piv, inst });
+  }
+  const R = { modelo, partes, cap: 8 }; RIGS.set(k, R); return R;
+}
+function capacidade(R, n) { if (n <= R.cap) return; R.cap = Math.max(n, R.cap * 2); for (const p of R.partes) { const velho = p.inst; p.inst = new THREE.InstancedMesh(velho.geometry, velho.material, R.cap); Object.assign(p.inst, { frustumCulled: false, castShadow: velho.castShadow }); cena.remove(velho); velho.dispose(); cena.add(p.inst); } }
+const passo = new WeakMap(); // por unidade: onde estava, fase da passada, quanto está andando
+const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _l = new THREE.Matrix4(), _r = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), cima = new THREE.Vector3(0, 1, 0);
+function pose(tipo, canal, st, t, golpe) { // giro de cada canal: [eixo x, eixo z, desloca y, desloca z]
+  const s = Math.sin(st.fase), anda = st.anda;
+  if (canal === 'legL') return [0, s * .7 * anda, 0, 0];
+  if (canal === 'legR') return [0, -s * .7 * anda, 0, 0];
+  if (canal === 'armL') return [0, -s * .5 * anda, 0, 0];
+  if (canal === 'armR') return [0, golpe ? -1.3 * Math.abs(Math.sin(t * 9)) : s * .5 * anda, 0, 0];
+  if (canal === 'wingL') return [Math.sin(t * 10) * .7, 0, 0, 0];
+  if (canal === 'wingR') return [-Math.sin(t * 10) * .7, 0, 0, 0];
+  if (canal.startsWith('seg')) { const i = +canal.slice(3); return [0, 0, 0, Math.sin(t * 5 - i * .9) * .08 * (i ? 1 : .5)]; }
+  if (canal === 'body') return [0, 0, (tipo === 'flutua' ? .1 * Math.sin(t * 3) : Math.abs(s) * .035 * anda), 0];
+  return [0, 0, 0, 0];
+}
+function animaPersonagens(lista, t) {
+  const porTipo = new Map(); for (const u of lista) if (!u.dead) { const k = tipoDe(u); (porTipo.get(k) || porTipo.set(k, []).get(k)).push(u); }
+  for (const [k, R] of RIGS) if (!porTipo.has(k)) for (const p of R.partes) p.inst.count = 0;
+  for (const [k, us] of porTipo) {
+    const R = rigDe(k); capacidade(R, us.length);
+    us.forEach((u, i) => {
+      let st = passo.get(u); if (!st) passo.set(u, st = { x: u.x, y: u.y, fase: 0, anda: 0, dist: 0 });
+      const d = Math.hypot(u.x - st.x, u.y - st.y); st.x = u.x; st.y = u.y; st.dist += d; st.fase += d * .09; st.anda += ((d > .05 ? 1 : 0) - st.anda) * .2; if (u.noLugar) { st.fase += .16; st.anda = 1; }
+      const alt = alturaDe(k, u), voa = SIM.ENEMIES[u.type]?.flying || R.modelo.tipo === 'voador', golpe = !!(u.fighting || (u === g.hero && (u.atk > 0 || u.focus)) ) && st.anda < .5;
+      _q.setFromAxisAngle(cima, -(u.ang || 0)); _b.compose(_v.set(u.x, (voa ? 60 : 0) + (k === 'shard' ? 20 : 0), u.y), _q, _s.set(alt, alt, alt));
+      for (const p of R.partes) {
+        const [rx, rz, dy, dz] = pose(R.modelo.tipo, p.nome, st, t + (u.id || 0) * .37, golpe), [px, py, pz] = p.piv;
+        _l.makeTranslation(px, py + dy, pz + dz).multiply(_r.makeRotationFromEuler(_e.set(rx, 0, rz))).multiply(_m.makeTranslation(-px, -py, -pz));
+        p.inst.setMatrixAt(i, _m.multiplyMatrices(_b, _l));
+      }
+    });
+    for (const p of R.partes) { p.inst.count = us.length; p.inst.instanceMatrix.needsUpdate = true; }
+  }
+}
+// barras de vida, também desenhadas de uma vez: fundo escuro e parte cheia (verde no campeão, vermelha nos inimigos)
+const geoBarra = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0);
+const barraFundo = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ color: '#1a0e0a', depthTest: false, transparent: true, opacity: .75 }), 512), barraCheia = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ depthTest: false }), 512);
+for (const B of [barraFundo, barraCheia]) { B.frustumCulled = false; B.count = 0; cena.add(B); } barraFundo.renderOrder = 9; barraCheia.renderOrder = 10;
+const corHeroi = new THREE.Color('#5aff8a'), corInimigo = new THREE.Color('#ff4a3a'), corBicho = new THREE.Color('#ffb040');
+function barras(lista) {
+  let n = 0; const qc = cam.quaternion;
+  for (const u of lista) {
+    if (u.dead || n >= 512) continue; const her = ehHeroi(u) && u === g.hero, mx = u.maxHp || (her ? SIM.heroStats(u).hp : 0), f = mx ? Math.max(0, u.hp / mx) : 1; if (!her && f >= .999) continue;
+    const k = tipoDe(u), alt = alturaDe(k, u) * 1.12 + (SIM.ENEMIES[u.type]?.flying ? 60 : 0), larg = her ? 60 : Math.max(26, alt * .5);
+    _v.set(u.x, alt, u.y); _l.compose(_v, qc, _s.set(1, 1, 1)); _m.makeTranslation(-larg / 2, 0, 0);
+    barraFundo.setMatrixAt(n, _r.multiplyMatrices(_l, _m).multiply(_b.makeScale(larg, 6, 1)));
+    barraCheia.setMatrixAt(n, _r.multiplyMatrices(_l, _m).multiply(_b.makeScale(larg * f, 4.4, 1))); barraCheia.setColorAt(n, her ? corHeroi : (u.neutral || g.neutrals?.includes(u)) ? corBicho : corInimigo); n++;
+  }
+  barraFundo.count = barraCheia.count = n; barraFundo.instanceMatrix.needsUpdate = barraCheia.instanceMatrix.needsUpdate = true; if (barraCheia.instanceColor) barraCheia.instanceColor.needsUpdate = true;
+}
+const anelHeroi = new THREE.Mesh(new THREE.RingGeometry(26, 31, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5ab4ff', transparent: true, opacity: .7 })); anelHeroi.position.y = 1.4; cena.add(anelHeroi);
 
 // 10. mouse: clique no chão (ou num inimigo) manda o campeão; com uma torre escolhida, clique num encaixe constrói
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ponto = new THREE.Vector3();
@@ -288,7 +351,14 @@ $('b-onda').onclick = () => SIM.callWave(g);
 $('b-vel').onclick = () => { vel = vel === 3 ? 1 : vel + 1; $('b-vel').textContent = `Velocidade ${vel}×`; };
 $('b-pausa').onclick = () => { pausa = !pausa; $('b-pausa').setAttribute('aria-pressed', pausa); };
 $('b-sombra').onclick = () => { R.shadowMap.enabled = !R.shadowMap.enabled; cena.traverse(o => { if (o.material) o.material.needsUpdate = true; }); $('b-sombra').setAttribute('aria-pressed', R.shadowMap.enabled); };
-$('b-arte').onclick = () => { comArte = !comArte; $('b-arte').setAttribute('aria-pressed', comArte); for (const [u, G] of vivos) if (G.userData.corpo && !u.k) { cena.remove(G); vivos.delete(u); } };
+$('b-gal').onclick = () => verPersonagens(!galeria);
+function verPersonagens(liga) { // todos os personagens lado a lado, andando no lugar (a partida fica pausada)
+  if (liga) { let x = 560, y = 520, alto = 0; galeria = Object.keys(CATALOGO).map((k, i) => { const heroi = SIM.HERO_IDS.includes(k), u = { id: heroi ? k : 9000 + i, type: k, ang: .35, hp: 1, maxHp: 1, fighting: i % 3 === 0, noLugar: i % 3 !== 0 }, a = alturaDe(k, u), larg = Math.max(95, a * .9);
+    if (x + larg > 1760) { x = 560; y += Math.max(130, alto * .9); alto = 0; } u.x = x + larg / 2; u.y = y; x += larg; alto = Math.max(alto, a); return u; }); } else galeria = null;
+  pausa = liga; $('b-pausa').setAttribute('aria-pressed', pausa); $('b-gal').setAttribute('aria-pressed', liga);
+  if (liga) { ctl.target.set(1160, 0, 760); cam.position.set(1160, 900, 1700); }
+}
+$('b-pers').onclick = () => { pers3d = !pers3d; $('b-pers').setAttribute('aria-pressed', pers3d); };
 $('b-novo').onclick = () => novaPartida();
 $('b-cen').onclick = () => { cenario3d.visible = !cenario3d.visible; cenarioArte.visible = !cenario3d.visible; $('b-cen').setAttribute('aria-pressed', cenario3d.visible); };
 $('b-carga').onclick = () => cargaSurvival(); // o mesmo cenário da auditoria: 60 torres melhoradas e a rodada 100 do Survival na 3×
@@ -297,7 +367,7 @@ function cargaSurvival() {
   for (const o of SIM.SOCKETS) { if (n >= 60) break; if (SIM.place(g, o.id, SIM.ORDER[n % 5])) { const t = SIM.towerAt(g, o.id); SIM.upgrade(g, t); SIM.upgrade(g, t); SIM.upgrade(g, t, 'a'); SIM.upgrade(g, t); n++; } }
   g.wave = 99; g.countdown = 0; vel = 3; $('b-vel').textContent = 'Velocidade 3×'; ctl.target.set(1100, 0, 700);
 }
-window.__proto3d = { get g() { return g; }, cargaSurvival, R, vivos, get quadros() { return quadros; } };
+window.__proto3d = { get g() { return g; }, cargaSurvival, verPersonagens, R, vivos, get quadros() { return quadros; } };
 
 // 12. laço: regra em passos fixos (1/60 s, como no jogo), desenho a cada quadro da tela
 novaPartida(); $('msg').remove();
@@ -305,7 +375,7 @@ let ultimo = performance.now(), quadros = [], acum = 0;
 R.setAnimationLoop(() => {
   const agora = performance.now(), dt = Math.min(.1, (agora - ultimo) / 1000); ultimo = agora;
   if (!pausa && g.state === 'play') { let rem = dt * vel; while (rem > 1e-6) { const h = Math.min(rem, 1 / 60); SIM.step(g, h); rem -= h; } }
-  sincroniza(); cristal.rotation.y += dt * .6; redemoinho2.rotation.z -= dt * 2;
+  sincroniza(); relogio += dt; cristal.rotation.y += dt * .6; redemoinho2.rotation.z -= dt * 2;
   ctl.update(); R.render(cena, cam);
   quadros.push(performance.now() - agora); if (quadros.length > 120) quadros.shift(); acum += dt;
   if (acum > .5) { acum = 0; const fps = Math.round(1000 / Math.max(1, quadros.reduce((a, b) => a + b, 0) / quadros.length)), real = Math.round(1 / Math.max(dt, 1e-3));
