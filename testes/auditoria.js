@@ -47,7 +47,7 @@ function seguranca() {
   item('Endereços externos no jogo', estranhos.length ? '❌' : '✅', estranhos.length ? 'desconhecidos: ' + estranhos.join(', ') : `${urls.length}, todos conhecidos (servidor de salas e reserva MQTT)`, urls.length);
   // 3. código de terceiros carregado na hora, sem conferência de integridade
   const scriptsDin = [...html.matchAll(/createElement\('script'\)[^;]*;[^\n]*/g)].map(m => m[0]);
-  const semIntegridade = scriptsDin.filter(s => !/integrity/.test(s)).length;
+  const semIntegridade = scriptsDin.filter(s => !/integrity/.test(s) && !/\.src = '(?![a-z]+:|\/\/)[^']+'/.test(s)).length; // arquivo do próprio jogo (endereço relativo) não precisa
   item('Script de terceiros sem integridade (SRI)', semIntegridade ? '⚠️' : '✅', semIntegridade ? `${semIntegridade}: a reserva MQTT carrega ${(html.match(/https:\/\/unpkg\.com\/mqtt@[\d.]+/) || ['?'])[0]} sem "integrity"` : 'todos com integrity', semIntegridade);
   // 4. Política de segurança de conteúdo
   // presente, sem curinga, sem http:/https: genérico, com object-src 'none', e só com os endereços conhecidos (ou localhost, para testar)
