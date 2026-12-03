@@ -3,8 +3,8 @@
 // para ninguém ficar preso numa versão antiga (quem tem versão diferente não entra na mesma sala online).
 const VERSAO = new URL(self.location).searchParams.get('v') || 'sem-versao';
 const CACHE = 'moba-' + VERSAO;
-const BASE = ['./', 'index.html', 'manifest.webmanifest', 'som/sons.js', 'arte/emblema.webp', 'arte/icone-192.png', 'arte/icone-512.png'];
-const FONTES = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const FONTES = ['cinzel', 'rajdhani-500', 'rajdhani-600', 'rajdhani-700', 'rubik'].map(f => `arte/fontes/${f}.woff2`); // as fontes moram no próprio jogo
+const BASE = ['./', 'index.html', 'manifest.webmanifest', 'som/sons.js', 'arte/emblema.webp', 'arte/icone-192.png', 'arte/icone-512.png', ...FONTES];
 
 self.addEventListener('install', ev => {
   ev.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -23,7 +23,7 @@ self.addEventListener('fetch', ev => {
   const req = ev.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url), local = u.origin === self.location.origin;
-  if (!local && !FONTES.test(req.url)) return; // sala online, servidor de salas e o resto: direto pela rede, sem cache
+  if (!local) return; // outros sites (sala online, servidor de salas): direto pela rede, sem cache
   if (local && (req.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('index.html'))) {
     // a página do jogo: rede primeiro (quem está online pega sempre a versão nova); sem internet, a guardada
     ev.respondWith(fetch(req).then(r => guarda(req, r)).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
