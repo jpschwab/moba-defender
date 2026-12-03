@@ -53,6 +53,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { catalogo, P, Gc, Gi, Gd, Go, Gk, Gb, Gs, Gt } from './modelos.js';
+import { criaEfeitos } from './efeitos.js';
 
 // 1. as regras: o mesmo bloco do jogo, lido do index.html (nada copiado)
 const html = await (await fetch('../index.html')).text();
@@ -194,6 +195,16 @@ function fazTorre(t) {
   base.position.y = 8; for (const m of [base, corpo, topo]) { m.castShadow = true; m.receiveShadow = true; G.add(m); }
   G.userData = { corpo, topo, lvl: -1 }; return G;
 }
+function animaTorre(G, t, dt) { // vira o topo para o alvo, gira os cristais e dá um tranco a cada tiro
+  const k = FX.tranco.get(t) || 0; if (k) FX.tranco.set(t, Math.max(0, k - dt * 6));
+  const { topo, corpo } = G.userData, a = -(t.ang || 0), alt = 20 + t.lvl * 9;
+  topo.rotation.order = 'YXZ';
+  if (t.type === 'storm') { topo.rotation.set(Math.PI / 2, 0, (topo.rotation.z || 0) + dt * (2 + k * 14)); }
+  else if (t.type === 'glacial') { topo.rotation.y += dt * (1 + k * 10); }
+  else { topo.rotation.y = a; topo.rotation.z = t.type === 'lance' ? -.9 : t.type === 'sentinel' ? -.25 * k : 0; }
+  const recua = k * 6; topo.position.set(-Math.cos(-a) * recua * (t.type === 'storm' || t.type === 'glacial' ? 0 : 1), 14 + alt + 13 - k * 3, -Math.sin(-a) * recua * (t.type === 'storm' || t.type === 'glacial' ? 0 : 1));
+  topo.scale.setScalar(1 + k * .25); corpo.scale.x = corpo.scale.z = 1 + k * .08;
+}
 function ajustaTorre(G, t) {
   if (G.userData.lvl === t.lvl) return; G.userData.lvl = t.lvl; const alt = 20 + t.lvl * 9;
   G.userData.corpo.scale.y = alt; G.userData.corpo.position.y = 14 + alt / 2; G.userData.topo.position.y = 14 + alt + 13;
@@ -207,7 +218,7 @@ const ARTE = new Set(['soldier', 'scout', 'siege', 'griffin', 'shaman', 'golem',
 const ehHeroi = u => u === g.hero || u.hero === true || SIM.HERO_IDS.includes(u.id);
 const arteDe = u => { const k = ehHeroi(u) ? u.id : String(u.type || '').replace(/^inv_/, ''); return ARTE.has(k) ? `../arte/${k}.webp` : null; };
 const geoForma = new THREE.CapsuleGeometry(.5, .6, 4, 8), matForma = new Map();
-let comArte = true, pers3d = true, relogio = 0, galeria = null;
+let comArte = true, pers3d = true, relogio = 0, galeria = null, dtQuadro = 0;
 function fazUnidade(u, cor) {
   const heroi = ehHeroi(u), G = new THREE.Group(), r = heroi ? 22 : (SIM.ENEMIES[u.type]?.r || 12), alto = SIM.ENEMIES[u.type]?.flying || u.type === 'griffin';
   const sombra = new THREE.Mesh(geoSombra, matSombra); sombra.scale.set(r * 3, 1, r * 2); sombra.position.y = .6; G.add(sombra);
@@ -230,6 +241,8 @@ function ajustaUnidade(G, u) {
 
 // 8. tiros: bolinhas que brilham; o do canhão faz arco
 const geoTiro = new THREE.SphereGeometry(5, 8, 6), matTiro = {};
+const FORMA_TIRO = { sentinel: new THREE.CylinderGeometry(1.2, 1.2, 22, 5).rotateX(Math.PI / 2), lance: new THREE.ConeGeometry(4, 26, 6).rotateX(Math.PI / 2), glacial: new THREE.OctahedronGeometry(6).scale(1, 1, 2), cannon: new THREE.SphereGeometry(7, 10, 8), storm: new THREE.IcosahedronGeometry(6, 1) };
+const _alvo = new THREE.Vector3();
 const corTiro = k => ({ cannon: '#ffcf7a', glacial: '#aef0ff', storm: '#d8b0ff', lance: '#ffb070', sentinel: '#fff0b0' }[k] || '#ffffff');
 function posTiro(o) {
   if (o.dur && o.x0 != null) { const t = Math.min(1, o.t / o.dur); return [o.x0 + (o.tx - o.x0) * t, 30 + Math.sin(Math.PI * t) * 90, o.y0 + (o.ty - o.y0) * t]; }
@@ -242,12 +255,14 @@ const vivos = new Map(); // objeto da regra → objeto 3D
 function novaPartida(modo = 'classico') { for (const G of vivos.values()) cena.remove(G); vivos.clear(); g = SIM.newGame('kaela', modo, 7, 'normal'); }
 function sincroniza() {
   const vistos = new Set(), usa = (u, faz, ajusta) => { let G = vivos.get(u); if (!G) { G = faz(u); vivos.set(u, G); cena.add(G); } ajusta(G, u); vistos.add(u); };
-  for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, ENC_TOPO, t.y); return G; /* em cima do pedestal */ }, ajustaTorre);
+  for (const t of g.towers) usa(t, () => { const G = fazTorre(t); G.position.set(t.x, ENC_TOPO, t.y); return G; /* em cima do pedestal */ }, (G, t) => { ajustaTorre(G, t); animaTorre(G, t, dtQuadro); });
   const pessoas = galeria || [g.hero, ...g.enemies, ...(g.neutrals || []), ...(g.allies || [])];
   if (pers3d) { animaPersonagens(pessoas, relogio); barras(pessoas); anelHeroi.visible = !g.hero.dead; anelHeroi.position.set(g.hero.x, 1.4, g.hero.y); }
   else { animaPersonagens([], relogio); barras([]); anelHeroi.visible = false; for (const u of pessoas) usa(u, v => fazUnidade(v, v === g.hero ? '#5ab4ff' : '#d85a4a'), ajustaUnidade); }
-  for (const o of g.shots) usa(o, () => { const k = o.k || 'x'; matTiro[k] ||= new THREE.MeshBasicMaterial({ color: corTiro(k) }); return new THREE.Mesh(geoTiro, matTiro[k]); }, (G, o) => G.position.set(...posTiro(o)));
+  for (const o of g.shots) usa(o, () => { const k = o.k || 'x'; matTiro[k] ||= k === 'cannon' ? new THREE.MeshStandardMaterial({ color: '#2a2622', emissive: '#ff6a1a', emissiveIntensity: .4 }) : new THREE.MeshBasicMaterial({ color: corTiro(k) }); const M = new THREE.Mesh(FORMA_TIRO[k] || geoTiro, matTiro[k]); M.castShadow = k === 'cannon'; return M; },
+    (G, o) => { const p = posTiro(o), ant = G.userData.ant; G.position.set(...p); if (ant && (ant[0] !== p[0] || ant[2] !== p[2])) G.lookAt(_alvo.set(2 * p[0] - ant[0], 2 * p[1] - ant[1], 2 * p[2] - ant[2])); G.userData.ant = p; if (!galeria) FX.rastro(o, p); });
   for (const [u, G] of vivos) if (!vistos.has(u)) { cena.remove(G); vivos.delete(u); }
+  if (!galeria) for (const ev of g.events) FX.evento(ev);
   g.events.length = 0;
 }
 
@@ -269,6 +284,8 @@ function rigDe(k) {
   const R = { modelo, partes, cap: 8 }; RIGS.set(k, R); return R;
 }
 function capacidade(R, n) { if (n <= R.cap) return; R.cap = Math.max(n, R.cap * 2); for (const p of R.partes) { const velho = p.inst; p.inst = new THREE.InstancedMesh(velho.geometry, velho.material, R.cap); Object.assign(p.inst, { frustumCulled: false, castShadow: velho.castShadow }); cena.remove(velho); velho.dispose(); cena.add(p.inst); } }
+const corPisca = new THREE.Color(1, 1, 1);
+const semente = u => typeof u.id === 'number' ? u.id * .37 : 0; // variação da animação entre cópias (o campeão tem id de texto)
 const passo = new WeakMap(); // por unidade: onde estava, fase da passada, quanto está andando
 const _m = new THREE.Matrix4(), _b = new THREE.Matrix4(), _l = new THREE.Matrix4(), _r = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), cima = new THREE.Vector3(0, 1, 0);
 function pose(tipo, canal, st, t, golpe) { // giro de cada canal: [eixo x, eixo z, desloca y, desloca z]
@@ -293,18 +310,20 @@ function animaPersonagens(lista, t) {
       const d = Math.hypot(u.x - st.x, u.y - st.y); st.x = u.x; st.y = u.y; st.dist += d; st.fase += d * .09; st.anda += ((d > .05 ? 1 : 0) - st.anda) * .2; if (u.noLugar) { st.fase += .16; st.anda = 1; }
       const alt = alturaDe(k, u), voa = SIM.ENEMIES[u.type]?.flying || R.modelo.tipo === 'voador', golpe = !!(u.fighting || (u === g.hero && (u.atk > 0 || u.focus)) ) && st.anda < .5;
       _q.setFromAxisAngle(cima, -(u.ang || 0)); _b.compose(_v.set(u.x, (voa ? 60 : 0) + (k === 'shard' ? 20 : 0), u.y), _q, _s.set(alt, alt, alt));
+      if (golpe) _b.multiply(_l.makeTranslation(.09 * Math.abs(Math.sin((t + semente(u)) * 9)), 0, 0)); // avança o corpo no golpe
+      const pk = FX.pisca.get(u) || 0; if (pk) FX.pisca.set(u, Math.max(0, pk - dtQuadro)); const brilhoPisca = pk > 0 ? 2.6 : 1;
       for (const p of R.partes) {
-        const [rx, rz, dy, dz] = pose(R.modelo.tipo, p.nome, st, t + (u.id || 0) * .37, golpe), [px, py, pz] = p.piv;
+        const [rx, rz, dy, dz] = pose(R.modelo.tipo, p.nome, st, t + semente(u), golpe), [px, py, pz] = p.piv;
         _l.makeTranslation(px, py + dy, pz + dz).multiply(_r.makeRotationFromEuler(_e.set(rx, 0, rz))).multiply(_m.makeTranslation(-px, -py, -pz));
-        p.inst.setMatrixAt(i, _m.multiplyMatrices(_b, _l));
+        p.inst.setMatrixAt(i, _m.multiplyMatrices(_b, _l)); p.inst.setColorAt(i, corPisca.setScalar(brilhoPisca));
       }
     });
-    for (const p of R.partes) { p.inst.count = us.length; p.inst.instanceMatrix.needsUpdate = true; }
+    for (const p of R.partes) { p.inst.count = us.length; p.inst.instanceMatrix.needsUpdate = true; if (p.inst.instanceColor) p.inst.instanceColor.needsUpdate = true; }
   }
 }
 // barras de vida, também desenhadas de uma vez: fundo escuro e parte cheia (verde no campeão, vermelha nos inimigos)
 const geoBarra = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0);
-const barraFundo = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ color: '#1a0e0a', depthTest: false, transparent: true, opacity: .75 }), 512), barraCheia = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ depthTest: false }), 512);
+const barraFundo = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ color: '#1a0e0a', depthTest: false, transparent: true, opacity: .75 }), 512), barraCheia = new THREE.InstancedMesh(geoBarra, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }), 512); // transparente também, para ser desenhada depois do fundo
 for (const B of [barraFundo, barraCheia]) { B.frustumCulled = false; B.count = 0; cena.add(B); } barraFundo.renderOrder = 9; barraCheia.renderOrder = 10;
 const corHeroi = new THREE.Color('#5aff8a'), corInimigo = new THREE.Color('#ff4a3a'), corBicho = new THREE.Color('#ffb040');
 function barras(lista) {
@@ -318,6 +337,8 @@ function barras(lista) {
   }
   barraFundo.count = barraCheia.count = n; barraFundo.instanceMatrix.needsUpdate = barraCheia.instanceMatrix.needsUpdate = true; if (barraCheia.instanceColor) barraCheia.instanceColor.needsUpdate = true;
 }
+const ANEL_HEROI = Object.fromEntries([...html.matchAll(/^ {2}(\w+): +\{ ring: '([\d,]+)'/gm)].map(m => [m[1], m[2]]));
+const FX = criaEfeitos({ cena, cam, SIM, jogo: () => g, alturaDe, tipoDe, corHeroi: id => ANEL_HEROI[id] || '255,255,255' });
 const anelHeroi = new THREE.Mesh(new THREE.RingGeometry(26, 31, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5ab4ff', transparent: true, opacity: .7 })); anelHeroi.position.y = 1.4; cena.add(anelHeroi);
 
 // 10. mouse: clique no chão (ou num inimigo) manda o campeão; com uma torre escolhida, clique num encaixe constrói
@@ -367,7 +388,7 @@ function cargaSurvival() {
   for (const o of SIM.SOCKETS) { if (n >= 60) break; if (SIM.place(g, o.id, SIM.ORDER[n % 5])) { const t = SIM.towerAt(g, o.id); SIM.upgrade(g, t); SIM.upgrade(g, t); SIM.upgrade(g, t, 'a'); SIM.upgrade(g, t); n++; } }
   g.wave = 99; g.countdown = 0; vel = 3; $('b-vel').textContent = 'Velocidade 3×'; ctl.target.set(1100, 0, 700);
 }
-window.__proto3d = { get g() { return g; }, cargaSurvival, verPersonagens, R, vivos, get quadros() { return quadros; } };
+window.__proto3d = { get g() { return g; }, FX, novaPartida: m => (novaPartida(m), g), olha: (x, y, d = 500) => { ctl.target.set(x, 0, y); cam.position.set(x, d * .75, y + d); }, cargaSurvival, verPersonagens, R, vivos, get quadros() { return quadros; } };
 
 // 12. laço: regra em passos fixos (1/60 s, como no jogo), desenho a cada quadro da tela
 novaPartida(); $('msg').remove();
@@ -375,12 +396,12 @@ let ultimo = performance.now(), quadros = [], acum = 0;
 R.setAnimationLoop(() => {
   const agora = performance.now(), dt = Math.min(.1, (agora - ultimo) / 1000); ultimo = agora;
   if (!pausa && g.state === 'play') { let rem = dt * vel; while (rem > 1e-6) { const h = Math.min(rem, 1 / 60); SIM.step(g, h); rem -= h; } }
-  sincroniza(); relogio += dt; cristal.rotation.y += dt * .6; redemoinho2.rotation.z -= dt * 2;
-  ctl.update(); R.render(cena, cam);
+  sincroniza(); relogio += dt; dtQuadro = dt; FX.quadro(dt); cristal.rotation.y += dt * .6; redemoinho2.rotation.z -= dt * 2;
+  ctl.update(); FX.tremeCamera(true); R.render(cena, cam); FX.tremeCamera(false);
   quadros.push(performance.now() - agora); if (quadros.length > 120) quadros.shift(); acum += dt;
   if (acum > .5) { acum = 0; const fps = Math.round(1000 / Math.max(1, quadros.reduce((a, b) => a + b, 0) / quadros.length)), real = Math.round(1 / Math.max(dt, 1e-3));
     $('h-ronda').textContent = g.wave; $('h-vidas').textContent = g.lives; $('h-ouro').textContent = Math.floor(g.gold);
-    $('h-perf').textContent = `${real} quadros/s · ${g.enemies.length} inimigos · ${R.info.render.calls} desenhos`; }
+    $('h-perf').textContent = `${real} quadros/s · ${g.enemies.length} inimigos · ${FX.conta()} efeitos · ${R.info.render.calls} desenhos`; }
 });
 </script>
 </body>
