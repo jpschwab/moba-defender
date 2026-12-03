@@ -1,8 +1,13 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1620"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="arte/icone-apple-180.png"></head><body><title>MOBA Defender</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://moba-salas.rafael-mj.workers.dev wss://moba-salas.rafael-mj.workers.dev wss://broker.emqx.io:8084 http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1620"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="arte/icone-apple-180.png"></head><body><title>MOBA Defender</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap">
+<style>/* fontes guardadas no próprio jogo (arte/fontes, licença SIL Open Font License): sem pedir nada ao Google e funcionando sem internet */
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 600 900; font-display: swap; src: url(arte/fontes/cinzel.woff2) format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 500; font-display: swap; src: url(arte/fontes/rajdhani-500.woff2) format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 600; font-display: swap; src: url(arte/fontes/rajdhani-600.woff2) format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 700; font-display: swap; src: url(arte/fontes/rajdhani-700.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(arte/fontes/rubik.woff2) format('woff2'); }
+</style>
 <style>
 /* layout: arena no topo, barra de comando embaixo (campeã | torres | detalhes), como num MOBA */
 :root {
@@ -2074,7 +2079,6 @@ const ART_SVG = (() => {
 if (typeof module !== 'undefined') module.exports = ART_SVG;
 </script>
 
-<script src="som/sons.js"></script>
 <script>
 let { W, H, BASE, SPAWN, LANES, LANE_ROUTES, RIVER, CAMPS, SOCKETS, LAIR } = SIM; const { ENEMIES, TOWERS, ORDER } = SIM; // os do mapa mudam em useMap
 const $ = s => document.querySelector(s);
@@ -2101,6 +2105,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const motes = Array.from({ length: 90 }, (_, i) => ({ x: (i * 397) % W, y: (i * 233) % H, v: 6 + (i % 5) * 3, p: i }));
 
 /* ---------- som ---------- */
+let sonsPedido = null; // som/sons.js (0,7 MB, os sons gravados em base64): baixado depois do menu, sem segurar a página
+function carregaSons() { return sonsPedido ||= new Promise(ok => { const sc = document.createElement('script'); sc.src = 'som/sons.js'; sc.onload = sc.onerror = () => ok(); document.head.append(sc); }); }
 const sound = {
   on: store.get('sound', true), music: store.get('music', true), volSfx: store.get('volSfx', 1), volMus: store.get('volMus', 1), master: null, ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
   wake() {
@@ -2113,8 +2119,11 @@ const sound = {
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
     this.rev = c.createConvolver(); this.rev.buffer = ir; const wet = c.createGain(); wet.gain.value = .25; this.rev.connect(wet).connect(comp);
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    if (typeof SONS !== 'undefined') for (const [k, de] of Object.entries(SOM_ALIAS)) if (!SONS[k] && SONS[de]) SONS[k] = SONS[de];
-    if (typeof SONS !== 'undefined') for (const k in SONS) c.decodeAudioData(Uint8Array.from(atob(SONS[k]), ch => ch.charCodeAt(0)).buffer).then(b => this.buf[k] = b, () => {});
+    carregaSons().then(() => { // os sons gravados chegam depois do menu; até lá (e se faltar algum) toca o som sintetizado
+      if (typeof SONS === 'undefined') return;
+      for (const [k, de] of Object.entries(SOM_ALIAS)) if (!SONS[k] && SONS[de]) SONS[k] = SONS[de];
+      for (const k in SONS) c.decodeAudioData(Uint8Array.from(atob(SONS[k]), ch => ch.charCodeAt(0)).buffer).then(b => this.buf[k] = b, () => {});
+    });
     music.start();
   },
   env(t0, a, d, v, send) { // envelope de volume; parte do som vai para o eco
@@ -2584,7 +2593,7 @@ function drawEnemy(c, e) {
     c.strokeStyle = `rgba(${E.god.col},.7)`; c.lineWidth = 3; c.setLineDash([16, 10]); c.lineDashOffset = -time * 24; c.beginPath(); c.ellipse(0, 2, size * .48, size * .2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
   if (e.sorte) { const sc = e.sorte === 2 ? '255,210,80' : '130,255,190'; c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${sc},${.65 + .3 * Math.sin(time * 5)})`; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 2, size * .42, size * .18, 0, 0, Math.PI * 2); c.stroke(); const au = c.createRadialGradient(0, -size * .4, 4, 0, -size * .4, size * .7); au.addColorStop(0, `rgba(${sc},.3)`); au.addColorStop(1, `rgba(${sc},0)`); c.fillStyle = au; circle(c, 0, -size * .4, size * .7); c.fill(); c.restore(); } // bicho raro brilha
   drawSpr(c, e.type, M.ox, ly + (E.flying ? 0 : M.bob) + M.oy, size * (.8 + .2 * ease), { fx: e._fx, sx: M.sx, sy: M.sy, rot: M.rot, alpha: 1, flash: e._flash, frame: pickFrame(e, E.flying, stunned, size) });
-  if (e.burnT > 0 && Math.random() < fdt * 25) fx.push({ k: 'p', add: true, x: e.x + dx + (Math.random() - .5) * size * .4, y: e.y + dy + ly - size * (.2 + Math.random() * .5), vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 40, col: Math.random() < .5 ? '255,150,50' : '255,90,30', s: 3, life: .45, max: .45 });
+  if (e.burnT > 0 && Math.random() < fdt * 25 * fxSobra()) fx.push({ k: 'p', add: true, x: e.x + dx + (Math.random() - .5) * size * .4, y: e.y + dy + ly - size * (.2 + Math.random() * .5), vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 40, col: Math.random() < .5 ? '255,150,50' : '255,90,30', s: 3, life: .45, max: .45 });
   if (e.burnT > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,120,40,${.25 + .1 * Math.sin(time * 20 + eid)})`; c.beginPath(); c.ellipse(0, ly - size * .4, size * .28, size * .42, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
   if (e.slow > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(80,160,230,.28)'; c.beginPath(); c.ellipse(0, ly - size * .42, size * .3, size * .44, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
   if (stunned) { c.fillStyle = '#ffe08a'; for (let i = 0; i < 3; i++) { const a2 = time * 6 + i * 2.1; circle(c, Math.cos(a2) * 11, ly - size * .95 + Math.sin(a2) * 4, 2.4); c.fill(); } }
@@ -2808,12 +2817,21 @@ function drawBanner(c, f) { // tela virtual de 1280 de largura, fixa
   c.restore();
 }
 
+const chao = { cv: document.createElement('canvas'), k: '', k0: '', bg: null }; // o chão já reduzido para a câmera atual
 function draw() {
   let c = R3 ? T3.dctx : wctx; // o mundo vai para o quadro wcv e a tela recebe a projeção; no 3D, só a camada do chão, em quadro menor
   const PW = c.canvas.width, PH = c.canvas.height;
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (R3) c.clearRect(0, 0, PW, PH); // no 3D o chão é da cena; aqui fica só o que se pinta sobre ele
-  else { c.fillStyle = '#071018'; c.fillRect(0, 0, PW, PH); if (bg) c.drawImage(bg, cam.x * BG_S, cam.y * BG_S, PW / cam.z * BG_S, PH / cam.z * BG_S, 0, 0, PW, PH); }
+  else { // o chão: reduzir o cenário para a escala da câmera é a parte mais cara do quadro; com a câmera parada, copia o chão já reduzido
+    const k = bg && `${cam.x},${cam.y},${cam.z},${PW},${PH}`;
+    if (k && k === chao.k && chao.bg === bg) c.drawImage(chao.cv, 0, 0);
+    else {
+      c.fillStyle = '#071018'; c.fillRect(0, 0, PW, PH); if (bg) c.drawImage(bg, cam.x * BG_S, cam.y * BG_S, PW / cam.z * BG_S, PH / cam.z * BG_S, 0, 0, PW, PH);
+      if (k && k === chao.k0) { chao.cv.width = PW; chao.cv.height = PH; chao.cv.getContext('2d', { alpha: false }).drawImage(c.canvas, 0, 0); chao.k = k; chao.bg = bg; } // parada há 2 quadros: guarda
+      chao.k0 = k;
+    }
+  }
   const j = shake > 0 && !reduceMotion ? shake * 6 : 0, z = cam.z * (R3 ? T3.DS : 1);
   baseT = [z, -cam.x * z + (Math.random() - .5) * j * z, -cam.y * z + (Math.random() - .5) * j * z]; c.setTransform(z, 0, 0, z, baseT[1], baseT[2]);
 
@@ -2942,13 +2960,13 @@ function draw() {
       c.fillStyle = `rgba(0,0,0,${.12 + f * .25})`; c.beginPath(); c.ellipse(gx, gy, 3 + f * 6, 1.5 + f * 3, 0, 0, Math.PI * 2); c.fill();
       if (s.burn) { c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, y, 0, x, y, 16); gl.addColorStop(0, 'rgba(255,170,70,.8)'); gl.addColorStop(1, 'rgba(255,80,20,0)'); c.fillStyle = gl; circle(c, x, y, 16); c.fill(); c.globalCompositeOperation = 'source-over'; }
       c.fillStyle = radial(c, x, y, 7, s.burn ? '#ffc27a' : '#7d868a', s.burn ? '#6a1a06' : '#121618'); circle(c, x, y, s.dur > 1 ? 8 : 6.5); c.fill();
-      if (fdt && Math.random() < .7) fx.push({ k: 'smoke', x, y, r: 3, grow: 12, col: s.burn ? '255,130,60' : '140,140,140', al: s.burn ? .45 : .3, vy: -8, life: .45, max: .45, add: !!s.burn });
+      if (fdt && Math.random() < .7 * fxSobra()) fx.push({ k: 'smoke', x, y, r: 3, grow: 12, col: s.burn ? '255,130,60' : '140,140,140', al: s.burn ? .45 : .3, vy: -8, life: .45, max: .45, add: !!s.burn });
     } else if (s.k === 'hero' && !SIM.HEROES[s.hero].shot) { // orbe mágico com cauda de faíscas
       const col = HERO_LOOK[s.hero].shot, L = 26; c.globalCompositeOperation = 'lighter';
       const tr = c.createLinearGradient(s.x - Math.cos(s.ang) * L, s.y - Math.sin(s.ang) * L, s.x, s.y); tr.addColorStop(0, `rgba(${col},0)`); tr.addColorStop(1, `rgba(${col},.8)`);
       c.strokeStyle = tr; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(s.x - Math.cos(s.ang) * L, s.y - Math.sin(s.ang) * L); c.lineTo(s.x, s.y); c.stroke();
       const gl = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, 13); gl.addColorStop(0, 'rgba(255,255,255,.95)'); gl.addColorStop(.35, `rgba(${col},.8)`); gl.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gl; circle(c, s.x, s.y, 13); c.fill();
-      if (fdt && Math.random() < .6) fx.push({ k: 'p', add: true, x: s.x, y: s.y, vx: (Math.random() - .5) * 40, vy: (Math.random() - .5) * 40, col, s: 2.2, life: .3, max: .3 });
+      if (fdt && Math.random() < .6 * fxSobra()) fx.push({ k: 'p', add: true, x: s.x, y: s.y, vx: (Math.random() - .5) * 40, vy: (Math.random() - .5) * 40, col, s: 2.2, life: .3, max: .3 });
     } else { // virote, flecha e lança: haste, ponta e rastro de luz
       const lance = s.k === 'lance', len = lance ? 30 : 17, col = lance ? '255,225,150' : s.k === 'hero' ? HERO_LOOK[s.hero].shot : '170,225,255', ca = Math.cos(s.ang), sa = Math.sin(s.ang);
       c.globalCompositeOperation = 'lighter';
@@ -2959,7 +2977,7 @@ function draw() {
       c.strokeStyle = lance ? '#f2cf74' : '#dfeeff'; c.lineWidth = lance ? 2 : 1.2; c.stroke();
       c.fillStyle = lance ? '#fff1c2' : '#ffffff'; c.beginPath(); c.moveTo(lance ? 9 : 6, 0); c.lineTo(-2, lance ? -4.5 : -3); c.lineTo(-2, lance ? 4.5 : 3); c.closePath(); c.fill();
       c.fillStyle = s.k === 'hero' ? HERO_LOOK[s.hero].body[0] : lance ? '#c9a24a' : '#7fb8e8'; c.beginPath(); c.moveTo(-len, 0); c.lineTo(-len - 5, -4); c.lineTo(-len + 4, 0); c.lineTo(-len - 5, 4); c.closePath(); c.fill(); // penas
-      if (lance && fdt && Math.random() < .7) fx.push({ k: 'p', add: true, x: s.x, y: s.y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, col: '255,215,120', s: 2, life: .35, max: .35 });
+      if (lance && fdt && Math.random() < .7 * fxSobra()) fx.push({ k: 'p', add: true, x: s.x, y: s.y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, col: '255,215,120', s: 2, life: .35, max: .35 });
     }
     c.restore();
   }
@@ -3101,9 +3119,11 @@ async function set3D(on, quiet) { // liga ou desliga o visual 3D; se o navegador
 }
 
 /* ---------- eventos da simulação → efeitos e som ---------- */
-function burst(x, y, col, n, sp, s = 2.5, gr = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'p', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - gr * .3, g: gr, col, s, life: .5, max: .5 }); } }
-function spark(x, y, col, n, sp, g = 0, w = 2) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'spark', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, col, w, life: .35 + Math.random() * .2, max: .55 }); } }
-function smoke(x, y, n, r, col = '80,74,70', al = .4) { for (let i = 0; i < n; i++) fx.push({ k: 'smoke', x: x + (Math.random() - .5) * r, y: y - Math.random() * 14, r: 7, grow: 24, col, al, vy: -14 - Math.random() * 10, vx: (Math.random() - .5) * 14, life: .8 + Math.random() * .6, max: 1.4 }); }
+// com a tela cheia de efeitos (fim do Survival), faíscas, fumaça e partículas saem em menor número: o que importa continua aparecendo e o desenho não pesa
+const fxSobra = () => fx.length < 500 ? 1 : fx.length > 1100 ? .12 : 1 - (fx.length - 500) / 680, fxN = n => n * fxSobra() + Math.random() | 0;
+function burst(x, y, col, n, sp, s = 2.5, gr = 0) { n = fxN(n); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'p', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - gr * .3, g: gr, col, s, life: .5, max: .5 }); } }
+function spark(x, y, col, n, sp, g = 0, w = 2) { n = fxN(n); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (.4 + Math.random() * .6); fx.push({ k: 'spark', add: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g, col, w, life: .35 + Math.random() * .2, max: .55 }); } }
+function smoke(x, y, n, r, col = '80,74,70', al = .4) { n = fxN(n); for (let i = 0; i < n; i++) fx.push({ k: 'smoke', x: x + (Math.random() - .5) * r, y: y - Math.random() * 14, r: 7, grow: 24, col, al, vy: -14 - Math.random() * 10, vx: (Math.random() - .5) * 14, life: .8 + Math.random() * .6, max: 1.4 }); }
 const findUnit = id => g.enemies.find(e => e.id === id) || g.neutrals.find(m => m.id === id) || g.mates?.find(V => V.hero.id === id)?.hero;
 const FOE_EV = new Set(['boom', 'lline', 'nova', 'zap', 'frost', 'hit', 'heal', 'ab', 'impact', 'slash', 'pop', 'trap', 'crit', 'revive', 'coreshot', 'build', 'upgrade', 'shot', 'hatk']);
 function drain() {
@@ -3129,7 +3149,7 @@ function drain() {
         sound.play('kill'); break; }
       case 'boom':
         fx.push({ k: 'boom', add: true, x: ev.x, y: ev.y, r: ev.r, life: .45, max: .45 });
-        for (let i = 0; i < 12; i++) { const a = -Math.PI * Math.random(), v = 120 + Math.random() * 200; fx.push({ k: 'spark', add: true, x: ev.x, y: ev.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, col: '255,190,110', w: 2.2, life: .5, max: .5 }); }
+        for (let i = 0, n = fxN(12); i < n; i++) { const a = -Math.PI * Math.random(), v = 120 + Math.random() * 200; fx.push({ k: 'spark', add: true, x: ev.x, y: ev.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, col: '255,190,110', w: 2.2, life: .5, max: .5 }); }
         smoke(ev.x, ev.y, 5, ev.r); shake = Math.max(shake, .15); sound.play('boom'); break;
       case 'lline': fx.push({ k: 'beam', add: true, ...ev, col: '150,205,255', life: .35, max: .35 }); for (let i = 0; i < 8; i++) { const t = Math.random(); spark(ev.x0 + (ev.x1 - ev.x0) * t, ev.y0 + (ev.y1 - ev.y0) * t, '190,225,255', 2, 160); } sound.play('storm'); break;
       case 'nova': fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: ev.r, col: '170,230,255', fill: true, w: 3, life: .5, max: .5 }); for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, d = Math.random() * ev.r; fx.push({ k: 'p', add: true, x: ev.x + Math.cos(a) * d, y: ev.y + Math.sin(a) * d * .55 - 30, vx: 0, vy: 40, col: '230,245,255', s: 2.5, life: .7, max: .7 }); } sound.play('glacial'); break;
@@ -3167,7 +3187,7 @@ function drain() {
       case 'upgrade': {
         const t = g.towers.find(t => t.x === ev.x && t.y === ev.y); if (t) t._t0 = time; // pula de novo
         fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y + 8, r: 55, col: '255,220,130', fill: true, w: 4, life: .6, max: .6 });
-        for (let i = 0; i < 22; i++) fx.push({ k: 'p', add: true, x: ev.x + (Math.random() - .5) * 50, y: ev.y + 6 - Math.random() * 20, vx: 0, vy: -90 - Math.random() * 110, col: '255,225,140', s: 2.6, life: .8, max: .8 });
+        for (let i = 0, n = fxN(22); i < n; i++) fx.push({ k: 'p', add: true, x: ev.x + (Math.random() - .5) * 50, y: ev.y + 6 - Math.random() * 20, vx: 0, vy: -90 - Math.random() * 110, col: '255,225,140', s: 2.6, life: .8, max: .8 });
         sound.play('upgrade'); break; }
       case 'sell': fx.push({ k: 'text', txt: '+' + ev.gold, col: '#ffd76a', x: ev.x, y: ev.y - 20, life: 1, max: 1, font: '700 14px Rubik, sans-serif' }); smoke(ev.x, ev.y, 5, 40, '150,135,110', .35); sound.play('coin'); break;
       case 'towerdown':
@@ -3831,7 +3851,7 @@ function showSelect() { // tela de escolha do campeão
   $('#o-online').onclick = () => { sound.wake(); pvpRender(); $('#d-pvp').showModal(); };
   $('#o-3v3').onclick = () => { sound.wake(); t3Show(); };
 }
-artReady.then(() => { setTimeout(() => animCarrega(Object.keys(ANIM_K).filter(k => !SIM.HEROES[k])), 300); }); // menu na tela: as poses de inimigos e bichos vêm em segundo plano
+artReady.then(() => { setTimeout(carregaSons, 1500); setTimeout(() => animCarrega(Object.keys(ANIM_K).filter(k => !SIM.HEROES[k])), 300); }); // menu na tela: as poses de inimigos e bichos vêm em segundo plano
 artReady.then(() => { showSelect(); const c = new URLSearchParams(location.search).get('sala3'); if (c) t3Join(c); }); // 3D é o padrão no computador; no celular, só se a pessoa ligar
 
 
@@ -4012,7 +4032,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v83'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v88'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).

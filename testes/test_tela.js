@@ -12,10 +12,11 @@ let falhas = 0, grupo = '';
 const check = (n, c, x = '') => { console.log((c ? 'OK      ' : 'FALHOU  ') + `[${grupo}] ` + n, x); if (!c) falhas++; };
 
 // página nova (contexto próprio: armazenamento limpo) já com o jogo aberto
-async function abre(b, vp = { width: 1600, height: 900 }, espera = 1200) {
+async function abre(b, vp = { width: 1600, height: 900 }, espera = 1200, url = URL0) {
   const p = await b.newPage({ viewport: vp }), erros = [];
   p.on('pageerror', e => erros.push(e.message));
-  await p.goto(URL0); await p.waitForTimeout(espera);
+  p.on('console', m => { if (/Content Security Policy/i.test(m.text())) erros.push('CSP bloqueou: ' + m.text()); }); // a CSP do index.html não pode barrar nada do próprio jogo
+  await p.goto(url); await p.waitForTimeout(espera);
   return { p, erros, ev: s => p.evaluate(s) };
 }
 const classico = p => p.evaluate(() => { store.set('tutDone', true); newRun('classico'); try { tutEnd(); } catch { } });
@@ -256,6 +257,20 @@ const TESTES = {
   },
 
   // regras sem navegador (salto na borda, empurrão, lentidão dos bichos)
+  async 'chão guardado'(b) { // com a câmera parada o chão vem de uma cópia; ela tem que ser igual ao chão desenhado na hora e se refazer ao mexer a câmera
+    // pelo http: aberto como arquivo, o navegador não deixa ler os pixels do chão
+    const DIR = path.dirname(ARQ), srv = require('http').createServer((q, r) => { const f = path.join(DIR, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(DIR) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { html: 'text/html', js: 'text/javascript', webp: 'image/webp', png: 'image/png', woff2: 'font/woff2' }[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+    await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
+    const { p, erros, ev } = await abre(b, undefined, 2500, `http://127.0.0.1:${srv.address().port}/${path.basename(ARQ)}`); await classico(p); await ev('paused = true; centerOn(1100, 700)'); await p.waitForTimeout(400);
+    const igual = () => ev(() => { const t = document.createElement('canvas'); t.width = wcv.width; t.height = wcv.height; const c = t.getContext('2d', { alpha: false });
+      c.fillStyle = '#071018'; c.fillRect(0, 0, t.width, t.height); c.drawImage(bg, cam.x * BG_S, cam.y * BG_S, t.width / cam.z * BG_S, t.height / cam.z * BG_S, 0, 0, t.width, t.height);
+      const a = c.getImageData(0, 0, t.width, t.height).data, o = chao.cv.getContext('2d').getImageData(0, 0, t.width, t.height).data; let dif = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - o[i]) + Math.abs(a[i + 1] - o[i + 1]) + Math.abs(a[i + 2] - o[i + 2]) > 6) dif++;
+      return { dif, k: chao.k === `${cam.x},${cam.y},${cam.z},${wcv.width},${wcv.height}` && chao.bg === bg }; });
+    let r = await igual(); check('câmera parada: o chão guardado é igual ao desenhado na hora', r.k && r.dif === 0, JSON.stringify(r));
+    await ev('cam.x += 137; cam.y += 61; clampCam()'); await p.waitForTimeout(400); r = await igual(); check('mexeu a câmera: o chão guardado se refaz', r.k && r.dif === 0, JSON.stringify(r));
+    await ev('zoomAt(800, 450, cam.z * 1.3)'); await p.waitForTimeout(400); r = await igual(); check('zoom: o chão guardado se refaz', r.k && r.dif === 0, JSON.stringify(r));
+    semErros(erros); await p.close(); srv.close();
+  },
   async 'regras extras'() {
     const src = fs.readFileSync(ARQ, 'utf8'), js = src.split('<script id="sim">')[1].split('</script>')[0], m = { exports: {} };
     new Function('module', js)(m); const S = m.exports;
