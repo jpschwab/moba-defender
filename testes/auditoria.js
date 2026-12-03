@@ -186,6 +186,7 @@ async function navegador() {
       store.set('tutDone', true); newRun('survival'); g.gold = 1e9; g.hero.lvl = 30; let n = 0;
       for (const o of SIM.SOCKETS) { if (n >= 60) break; if (SIM.place(g, o.id, SIM.ORDER[n % 5])) { const t = SIM.towerAt(g, o.id); SIM.upgrade(g, t); SIM.upgrade(g, t); SIM.upgrade(g, t, 'a'); SIM.upgrade(g, t); n++; } }
       if (W) { g.wave = W - 1; g.countdown = 0; } speed = 3; centerOn(1100, 700);
+      drain(); fx.length = 0; // os efeitos das 180 melhorias feitas de uma vez acima não contam: na partida elas vêm aos poucos
       const d0 = draw, t = []; draw = function () { const a = performance.now(); const r = d0.apply(this, arguments); t.push(performance.now() - a); return r; };
       if (window.gc) window.gc(); const mem0 = performance.memory?.usedJSHeapSize || 0; let picoInim = 0, picoFx = 0; const fim = Date.now() + seg * 1000;
       while (Date.now() < fim) { await new Promise(r => setTimeout(r, 250)); picoInim = Math.max(picoInim, g.enemies.length); picoFx = Math.max(picoFx, fx.length); }
