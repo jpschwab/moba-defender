@@ -44,6 +44,8 @@ Quem abre o PR pode juntar. Exceção: mudança nas **regras**, na **sala online
 | App instalável (`sw.js`, `manifest.webmanifest`, cache sem internet) | com `python -m http.server 8000` ligado: `node testes/test_pwa.js` (tem que terminar com `pwa ok`) |
 | Sala 3v3 | com `python -m http.server 8000` ligado: `node testes/sala_3v3.js http://127.0.0.1:8000/index.html 4 <pasta das fotos>` e `node testes/sala_quedas.js http://127.0.0.1:8000/index.html` |
 
+**Auditoria** (segurança, desempenho, sincronia): antes de uma versão grande e uma vez por mês, siga o [AUDITORIA.md](AUDITORIA.md); o automático é `node testes/auditoria.js`.
+
 Os testes de navegador acham o Chrome sozinhos (Windows, Linux ou Mac); para usar outro, `CHROME=<caminho do navegador>`. Fora do Windows eles usam o Chromium do Playwright (`npm install` em `testes/` e `npx playwright install chromium`, se ainda não tiver).
 
 Teste a sala na **porta 8000**. Em outra porta o servidor de salas recusa, e o teste passa pela reserva pública sem você perceber.

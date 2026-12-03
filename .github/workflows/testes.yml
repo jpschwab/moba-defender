@@ -22,6 +22,8 @@ jobs:
         run: node testes/test_duelo.js index.html
       - name: Regras (sem as partidas dos robôs)
         run: RAPIDO=1 node testes/test2.js index.html
+      - name: Auditoria rápida (segurança, sincronia e tamanhos; falha se achar problema de verdade)
+        run: node testes/auditoria.js --rapido
 
   tela:
     name: Tela no navegador
