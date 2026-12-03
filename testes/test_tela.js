@@ -15,6 +15,7 @@ const check = (n, c, x = '') => { console.log((c ? 'OK      ' : 'FALHOU  ') + `[
 async function abre(b, vp = { width: 1600, height: 900 }, espera = 1200) {
   const p = await b.newPage({ viewport: vp }), erros = [];
   p.on('pageerror', e => erros.push(e.message));
+  p.on('console', m => { if (/Content Security Policy/i.test(m.text())) erros.push('CSP bloqueou: ' + m.text()); }); // a CSP do index.html não pode barrar nada do próprio jogo
   await p.goto(URL0); await p.waitForTimeout(espera);
   return { p, erros, ev: s => p.evaluate(s) };
 }
