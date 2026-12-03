@@ -2079,7 +2079,6 @@ const ART_SVG = (() => {
 if (typeof module !== 'undefined') module.exports = ART_SVG;
 </script>
 
-<script src="som/sons.js"></script>
 <script>
 let { W, H, BASE, SPAWN, LANES, LANE_ROUTES, RIVER, CAMPS, SOCKETS, LAIR } = SIM; const { ENEMIES, TOWERS, ORDER } = SIM; // os do mapa mudam em useMap
 const $ = s => document.querySelector(s);
@@ -2106,6 +2105,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const motes = Array.from({ length: 90 }, (_, i) => ({ x: (i * 397) % W, y: (i * 233) % H, v: 6 + (i % 5) * 3, p: i }));
 
 /* ---------- som ---------- */
+let sonsPedido = null; // som/sons.js (0,7 MB, os sons gravados em base64): baixado depois do menu, sem segurar a página
+function carregaSons() { return sonsPedido ||= new Promise(ok => { const sc = document.createElement('script'); sc.src = 'som/sons.js'; sc.onload = sc.onerror = () => ok(); document.head.append(sc); }); }
 const sound = {
   on: store.get('sound', true), music: store.get('music', true), volSfx: store.get('volSfx', 1), volMus: store.get('volMus', 1), master: null, ctx: null, last: {}, out: null, rev: null, noiseBuf: null, buf: {},
   wake() {
@@ -2118,8 +2119,11 @@ const sound = {
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
     this.rev = c.createConvolver(); this.rev.buffer = ir; const wet = c.createGain(); wet.gain.value = .25; this.rev.connect(wet).connect(comp);
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const nd = this.noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    if (typeof SONS !== 'undefined') for (const [k, de] of Object.entries(SOM_ALIAS)) if (!SONS[k] && SONS[de]) SONS[k] = SONS[de];
-    if (typeof SONS !== 'undefined') for (const k in SONS) c.decodeAudioData(Uint8Array.from(atob(SONS[k]), ch => ch.charCodeAt(0)).buffer).then(b => this.buf[k] = b, () => {});
+    carregaSons().then(() => { // os sons gravados chegam depois do menu; até lá (e se faltar algum) toca o som sintetizado
+      if (typeof SONS === 'undefined') return;
+      for (const [k, de] of Object.entries(SOM_ALIAS)) if (!SONS[k] && SONS[de]) SONS[k] = SONS[de];
+      for (const k in SONS) c.decodeAudioData(Uint8Array.from(atob(SONS[k]), ch => ch.charCodeAt(0)).buffer).then(b => this.buf[k] = b, () => {});
+    });
     music.start();
   },
   env(t0, a, d, v, send) { // envelope de volume; parte do som vai para o eco
@@ -3836,7 +3840,7 @@ function showSelect() { // tela de escolha do campeão
   $('#o-online').onclick = () => { sound.wake(); pvpRender(); $('#d-pvp').showModal(); };
   $('#o-3v3').onclick = () => { sound.wake(); t3Show(); };
 }
-artReady.then(() => { setTimeout(() => animCarrega(Object.keys(ANIM_K).filter(k => !SIM.HEROES[k])), 300); }); // menu na tela: as poses de inimigos e bichos vêm em segundo plano
+artReady.then(() => { setTimeout(carregaSons, 1500); setTimeout(() => animCarrega(Object.keys(ANIM_K).filter(k => !SIM.HEROES[k])), 300); }); // menu na tela: as poses de inimigos e bichos vêm em segundo plano
 artReady.then(() => { showSelect(); const c = new URLSearchParams(location.search).get('sala3'); if (c) t3Join(c); }); // 3D é o padrão no computador; no celular, só se a pessoa ligar
 
 
@@ -4017,7 +4021,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v83'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v84'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
