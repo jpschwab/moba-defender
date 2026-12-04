@@ -2455,7 +2455,7 @@ function useMap(id) { // troca o mapa em uso: o normal (todos os modos) ou o gra
   DECOR = mkDecor(); TALL = altos(); mapBg(); const z = cam.z; resize(); cam.z = z; clampCam();
 }
 // poses pintadas no Gemini: 0-3 passo (ou voo), 4 preparo do golpe, 5 golpe; ANIM_K mantém o tamanho do sprite antigo
-const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197, "kitsune": 1.003, "minotauro": 1.111};
+const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197, "kitsune": 1.003, "minotauro": 1.111, "boitata": 1.301, "cronos": 1.153, "atlas": 1.03, "anubis": 1.147, "sekhmet": 1.166};
 const ANIM = {}, AKEY = { shard: 'golem', guardian: 'colossus' };
 // carregamento sob demanda: as poses não seguram o menu. Inimigos e bichos começam a baixar quando o menu abre; os campeões, quando entram na partida
 const ANIM_PEDIDO = new Set();
@@ -4032,7 +4032,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v91'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v92'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
