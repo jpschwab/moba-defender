@@ -6,6 +6,17 @@ const SIM = new Function('module', html.match(/<script id="sim">([\s\S]*?)<\/scr
 const DT = 1 / 30, run = (M, s) => { for (let i = 0; i < Math.round(s / DT); i++) SIM.stepDuel(M, DT); };
 const novo = (a = 'brann', b = 'varek') => SIM.newDuel(a, b);
 
+{ // quem bate num campeão vira alvo: o Núcleo dele atira no agressor e esquenta; os soldados dele perseguem
+  const M = novo('brann', 'varek'), { b, r } = M; run(M, 1.2);
+  const c = b.core; Object.assign(b.hero, { x: c.x + 150, y: c.y + 40, stunT: 0, cd: 9 }); Object.assign(r.hero, { x: c.x + 150, y: c.y - 60, stunT: 0, cd: 0 });
+  SIM.orderAt(r, b.hero.x, b.hero.y, b.hero.id); run(M, 1);
+  assert(r.hero.agroT > M.t, 'bater no campeão marca o agressor');
+  run(M, 2.5); assert(b.coreSrc && b.coreSrc.dealt > 0 && b.coreSrc.heatN >= 2, 'o Núcleo atira no agressor e esquenta a cada tiro seguido');
+  const N = novo('brann', 'varek'); run(N, 9.5); const sd = N.b.allies.find(a => a.hp > 0); assert(sd, 'há soldado azul em campo');
+  Object.assign(N.b.hero, { x: sd.x + 110, y: sd.y + 40, stunT: 0, cd: 9 }); Object.assign(N.r.hero, { x: sd.x + 110, y: sd.y - 50, stunT: 0, cd: 0 });
+  SIM.orderAt(N.r, N.b.hero.x, N.b.hero.y, N.b.hero.id); const d0 = Math.hypot(sd.x - N.r.hero.x, sd.y - N.r.hero.y); run(N, 1.2);
+  assert(sd.off && Math.hypot(sd.x - N.r.hero.x, sd.y - N.r.hero.y) < d0 - 20, 'o soldado sai da rota atrás de quem bateu no campeão dele');
+}
 { // golpe com preparo: o dano não sai na hora, andar no preparo cancela, e parado o golpe sai
   const M = novo('brann', 'varek'), { b, r } = M; run(M, 1.2);
   const mx = 1100, my = 700; Object.assign(b.hero, { x: mx, y: my, cd: 0, stunT: 0 }); Object.assign(r.hero, { x: mx + 50, y: my, stunT: 0, cd: 9 });
