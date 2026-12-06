@@ -1291,6 +1291,11 @@ const SIM = (() => {
     }
     if (src === g.hero && g.bossDmg && (E.boss || E.champ || E.god)) dmg *= 1 + g.bossDmg;
     if (src === g.hero) { if (g.execute && e.maxHp && e.hp < e.maxHp * 0.3) dmg *= 1 + g.execute; if (g.lowFury) dmg *= 1 + g.lowFury; } // Golpe de Misericórdia / Foice de Perseu e Ira de Ares
+    if (e.hero && src?.hero) src.agroT = g.t + 2; // bateu num campeão: soldados, torres e Núcleo do time dele vêm em cima por 2 s
+    if (e.hero && src && (src.sock != null || src.core)) { // torre e Núcleo esquentam: +50% por tiro seguido em campeão, até +150%; esfria 5 s depois
+      if (!(g.t - src.heatT <= 5)) src.heatN = 0;
+      dmg *= 1 + 0.5 * Math.min(3, src.heatN); src.heatN++; src.heatT = g.t;
+    }
     let m;
     if (E.invader) { const H = heroDef(E.invader, e.lvl); m = cut((kind === 'phys' ? H.arm * (1 - (pierce || 0)) : H.res) + (e.def || 0)); } // campeão: pontos por nível + defesa dos itens e reforços
     else m = kind === 'phys' ? 1 - (E.armor || 0) * (1 - (pierce || 0)) : 1 - (E.resist || 0);
@@ -1387,7 +1392,9 @@ const SIM = (() => {
     e.slow = Math.max(e.slow, f); e.slowT = Math.max(e.slowT, S.slowT);
   }
   const progress = e => e.d / LANES[e.lane].len;
+  const agressor = (g, x, y, r) => { for (const e of g.enemies) if (e.hero && e.agroT > g.t && !e.dead && e.hp > 0 && hyp(e.x - x, e.y - y) <= r) return e; return null; }; // campeão que acabou de bater num do time
   function pick(g, t, S, air) {
+    const ag = agressor(g, t.x, t.y, S.range); if (ag) return ag;
     let best = null, bv = -Infinity;
     for (const e of g.enemies) {
       if (e.hp <= 0 || (ENEMIES[e.type].flying && !air)) continue;
@@ -1821,7 +1828,12 @@ const SIM = (() => {
       if (a.stunT > 0) { a.stunT -= dt; a.fighting = false; continue; }
       a.cd -= dt;
       let tgt = null, bd = ALLY.range + 14;
-      for (const e of g.enemies) { if (e.hp <= 0 || e.dead) continue; const d = hyp(e.x - a.x, e.y - a.y) - ENEMIES[e.type].r; if (d < bd) { bd = d; tgt = e; } }
+      const ag = agressor(g, a.x, a.y, 180);
+      if (ag) { const d = hyp(ag.x - a.x, ag.y - a.y), mv = a.speed * (1 - a.slow) * dt; // persegue quem bateu no campeão do time, fora da rota
+        if (d - ENEMIES[ag.type].r < bd) tgt = ag;
+        else { a.x += (ag.x - a.x) / d * mv; a.y += (ag.y - a.y) / d * mv; a.ang = atan2(ag.y - a.y, ag.x - a.x); a.off = true; a.fighting = false; continue; }
+      }
+      if (!tgt) for (const e of g.enemies) { if (e.hp <= 0 || e.dead) continue; const d = hyp(e.x - a.x, e.y - a.y) - ENEMIES[e.type].r; if (d < bd) { bd = d; tgt = e; } }
       if (!tgt) for (const t of g.egates) if (t.hp > 0 && hyp(t.x - a.x, t.y - a.y) < 75) { tgt = t; break; } // portão no caminho: para e derruba
       if (!tgt) for (const t of g.etowers) if (hyp(t.x - a.x, t.y - a.y) < 70) { tgt = t; break; }
       if (!tgt && hyp(g.ecore.x - a.x, g.ecore.y - a.y) < 70) tgt = g.ecore;
@@ -1831,6 +1843,8 @@ const SIM = (() => {
         if (a.cd <= 0) { a.cd = ALLY.rate; if (tgt.ecore) hitECore(g, a.dmg); else if (tgt.etower) hitETower(g, tgt, a.dmg); else hurt(g, tgt, a.dmg, 'phys', 0, a); g.events.push({ k: 'aswing', id: a.id }); }
         continue;
       }
+      if (a.off) { const [px, py] = posAt(LANES[a.lane], a.d), d = hyp(px - a.x, py - a.y), mv = a.speed * (1 - a.slow) * dt; // volta para a rota
+        if (d <= mv) a.off = false; else { a.x += (px - a.x) / d * mv; a.y += (py - a.y) / d * mv; a.ang = atan2(py - a.y, px - a.x); continue; } }
       const L = LANES[a.lane]; a.d = Math.max(0, Math.min(L.len, a.d + a.dir * a.speed * (1 - a.slow) * dt));
       const [x, y, ang] = posAt(L, a.d); a.x = x; a.y = y; a.ang = a.dir < 0 ? ang + Math.PI : ang;
     }
@@ -1838,11 +1852,11 @@ const SIM = (() => {
   }
   function duelCore(g, dt) { // o Núcleo atira em quem chega perto: soldados primeiro, depois o campeão
     if ((g.coreCd = (g.coreCd || 0) - dt) > 0) return;
-    const c = g.core; let tgt = null, bd = CORE.erange;
-    for (const e of g.enemies) if (e.hp > 0 && !e.hero) { const d = hyp(e.x - c.x, e.y - c.y); if (d < bd) { bd = d; tgt = e; } }
+    const c = g.core; let tgt = agressor(g, c.x, c.y, CORE.erange), bd = tgt ? -1 : CORE.erange;
+    if (!tgt) for (const e of g.enemies) if (e.hp > 0 && !e.hero) { const d = hyp(e.x - c.x, e.y - c.y); if (d < bd) { bd = d; tgt = e; } }
     if (!tgt) for (const { hero: fh } of g.foes) if (!fh.dead && hyp(fh.x - c.x, fh.y - c.y) < bd) { bd = hyp(fh.x - c.x, fh.y - c.y); tgt = fh; }
     if (!tgt) { g.coreCd = 0.2; return; }
-    g.coreCd = CORE.rate; g.coreSrc ||= { dealt: 0, kills: 0 };
+    g.coreCd = CORE.rate; g.coreSrc ||= { dealt: 0, kills: 0, core: true };
     hurt(g, tgt, 26 + 5 * g.wave, 'magic', 0, g.coreSrc);
     g.events.push({ k: 'coreshot', foe: c.x > W / 2, x1: tgt.x, y1: tgt.y }); // foe: o tiro sai do portal
   }
@@ -4040,7 +4054,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v94'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v96'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
