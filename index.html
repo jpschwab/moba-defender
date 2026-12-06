@@ -222,7 +222,7 @@ kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--li
 .talent { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; }
 .talent b { font-family: var(--display); font-size: 16px; color: var(--gold-2); }
 .talent span { font-size: 13px; line-height: 1.4; }
-.talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 480 / 345; object-fit: cover; display: block; } /* a mesma proporção da pintura: nada fica de fora */
+.talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 1; object-fit: cover; display: block; } /* as pinturas são quadradas: nada fica de fora */
 .talrow { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 3px; } .talrow img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-gold); }
 #covil { margin-top: 8px; border-top: 1px solid rgba(255,233,160,.2); padding-top: 6px; } #covil p { margin: 3px 0; }
 .talent .god { color: color-mix(in srgb, var(--gc) 78%, #fff); font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
@@ -4065,7 +4065,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v96'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v97'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
