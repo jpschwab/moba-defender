@@ -6,6 +6,14 @@ const SIM = new Function('module', html.match(/<script id="sim">([\s\S]*?)<\/scr
 const DT = 1 / 30, run = (M, s) => { for (let i = 0; i < Math.round(s / DT); i++) SIM.stepDuel(M, DT); };
 const novo = (a = 'brann', b = 'varek') => SIM.newDuel(a, b);
 
+{ // golpe com preparo: o dano não sai na hora, andar no preparo cancela, e parado o golpe sai
+  const M = novo('brann', 'varek'), { b, r } = M; run(M, 1.2);
+  const mx = 1100, my = 700; Object.assign(b.hero, { x: mx, y: my, cd: 0, stunT: 0 }); Object.assign(r.hero, { x: mx + 50, y: my, stunT: 0, cd: 9 });
+  const hp0 = r.hero.hp; SIM.orderAt(b, r.hero.x, r.hero.y, r.hero.id); run(M, 2 / 30);
+  assert(b.hero.wind && r.hero.hp === hp0, 'o golpe começa com preparo e ainda não tirou vida');
+  SIM.orderAt(b, mx - 120, my); run(M, 1 / 30); assert(!b.hero.wind && r.hero.hp === hp0, 'andar no preparo cancela o golpe');
+  Object.assign(b.hero, { x: mx, y: my, tx: null, ty: null }); SIM.orderAt(b, r.hero.x, r.hero.y, r.hero.id); run(M, 0.5); assert(r.hero.hp < hp0, 'parado, o golpe sai depois do preparo');
+}
 { // começo igual para os dois: mesmo ouro, mesmo Núcleo, nenhuma torre pronta, campeão de verdade em cada base
   const M = novo(), { b, r } = M;
   assert(b.gold === r.gold && b.core.hp === r.core.hp && b.lives === 20 && r.lives === 20, 'mesmo ouro e mesmo Núcleo');
@@ -115,7 +123,7 @@ console.log('defesa em pontos ok');
   const me = C.views[1], amigo = C.views[0]; me.gold = 9000; const S = SIM.SOCKETS.find(S => SIM.canPlace(me, S.id, 'sentinel')), t = SIM.place(me, S.id, 'sentinel'); assert(t && amigo.towers.includes(t) && C.r.etowers.includes(t), 'torre vale para o time e é inimiga do outro'); assert(SIM.sell(amigo, t) === 0 && SIM.sell(me, t) > 0, 'só quem construiu vende');
   C.godAt = 0; run(C, 1); const D = C.neutrals.find(m => SIM.ENEMIES[m.type].god); assert(D, 'deus no covil grande'); D.hp = 3; Object.assign(me.hero, { x: D.x - 50, y: D.y, hp: 1e6 }); SIM.orderAt(me, D.x, D.y, D.id); run(C, 3);
   const P = SIM.ENEMIES[D.type].neutral.perk; assert(C.views.slice(0, 3).every(V => V.hero.perks.includes(P)) && !C.views.slice(3).some(V => V.hero.perks.includes(P)), 'prêmio do deus vai para o time inteiro, e só para ele');
-  const W2 = SIM.newTeam(L, 3); W2.r.core.hp = 1; W2.r.gates[0].hp = 0; Object.assign(W2.views[1].hero, { x: W2.r.core.x - 60, y: W2.r.core.y + 60, hp: 1e6, focus: W2.r.core.id }); run(W2, 4); assert(W2.state === 'over' && W2.winner === 'b' && W2.views.slice(0, 3).every(V => V.state === 'won') && W2.views[5].state === 'lost', 'Núcleo caiu: o time inteiro vence');
+  const W2 = SIM.newTeam(L, 3); W2.r.core.hp = 1; W2.r.gates[0].hp = 0; Object.assign(W2.views[1].hero, { x: W2.r.core.x - 60, y: W2.r.core.y + 60, hp: 1e6, focus: W2.r.core.id }); for (const V of W2.views.slice(3)) Object.assign(V.hero, { dead: true, respawn: 99 }); run(W2, 4); /* os vermelhos fora: o golpe tem preparo e eles matariam antes */ assert(W2.state === 'over' && W2.winner === 'b' && W2.views.slice(0, 3).every(V => V.state === 'won') && W2.views[5].state === 'lost', 'Núcleo caiu: o time inteiro vence');
   SIM.setMap('normal'); assert(SIM.W === 2240 && SIM.SOCKETS.length === 135, 'mapa normal intacto'); console.log('3v3 ok');
 }
 { // matemática exata: dentro das regras só + − × ÷ e Math.sqrt (iguais em qualquer navegador); Math.hypot/sin/cos/atan2/** e sorteio ficam de fora
