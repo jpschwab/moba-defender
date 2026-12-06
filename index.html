@@ -94,8 +94,9 @@ body.duel #b-wave { display: none !important; } /* no duelo as rodadas têm hora
 @media (max-width: 560px) { .cfgkeys { grid-template-columns: 1fr; } }
 body.lowhp .board::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5; box-shadow: inset 0 0 160px 50px rgba(230,25,15,.6); animation: lowhp 1s ease-in-out infinite; }
 @keyframes lowhp { 50% { box-shadow: inset 0 0 110px 25px rgba(230,25,15,.32); } }
-.deadmsg { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 25; pointer-events: none; text-align: center; color: #ffd0c8; font: 700 26px Cinzel, serif; text-shadow: 0 2px 12px #000, 0 0 4px #000; }
-.deadmsg small { display: block; font: 600 16px Rubik, sans-serif; color: #f0e6d0; margin-top: 4px; }
+.deadmsg { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 25; pointer-events: none; text-align: center; color: #ffd0c8; font: 700 22px Cinzel, serif; text-shadow: 0 2px 8px #000; padding: 12px 40px 14px; background: rgba(28, 8, 10, .82); border: 1px solid rgba(255, 120, 100, .6); border-radius: 10px; box-shadow: 0 6px 30px rgba(0, 0, 0, .6), inset 0 0 24px rgba(200, 40, 30, .25); }
+.deadmsg b { display: block; font: 700 56px/1.05 Cinzel, serif; color: #fff; margin-top: 2px; }
+.deadmsg small { display: block; font: 600 15px Rubik, sans-serif; color: #f0e6d0; }
 .ab.ready { animation: abReady .7s ease-out; } @keyframes abReady { 0% { box-shadow: 0 0 0 0 rgba(255,215,110,.95); } 100% { box-shadow: 0 0 0 14px rgba(255,215,110,0); } }
 @media (prefers-reduced-motion: reduce) { body.lowhp .board::after, .ab.ready { animation: none; } }
 .salalog { font-size: .78em; line-height: 1.35; }
@@ -221,7 +222,7 @@ kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--li
 .talent { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; }
 .talent b { font-family: var(--display); font-size: 16px; color: var(--gold-2); }
 .talent span { font-size: 13px; line-height: 1.4; }
-.talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 30%; display: block; }
+.talent { overflow: hidden; } .talimg { width: calc(100% + 28px); margin: -14px -14px 4px; aspect-ratio: 480 / 345; object-fit: cover; display: block; } /* a mesma proporção da pintura: nada fica de fora */
 .talrow { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 3px; } .talrow img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-gold); }
 #covil { margin-top: 8px; border-top: 1px solid rgba(255,233,160,.2); padding-top: 6px; } #covil p { margin: 3px 0; }
 .talent .god { color: color-mix(in srgb, var(--gc) 78%, #fff); font-style: normal; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
@@ -2462,7 +2463,7 @@ function useMap(id) { // troca o mapa em uso: o normal (todos os modos) ou o gra
   DECOR = mkDecor(); TALL = altos(); mapBg(); const z = cam.z; resize(); cam.z = z; clampCam();
 }
 // poses pintadas no Gemini: 0-3 passo (ou voo), 4 preparo do golpe, 5 golpe; ANIM_K mantém o tamanho do sprite antigo
-const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197};
+const ANIM_K = {"soldier": 1.123, "kaela": 1.553, "brann": 1.065, "sylra": 1.071, "ilda": 1.245, "scout": 1.036, "siege": 1.221, "shaman": 1.391, "golem": 1.173, "vorna": 1.537, "drask": 1.042, "griffin": 1.268, "morbida": 1.235, "colossus": 1.27, "serpent": 1.291, "wolf": 1.472, "toad": 1.523, "stag": 1.209, "boar": 1.211, "torvald": 1.125, "varek": 1.213, "zarin": 1.136, "nayla": 1.243, "kesh": 1.119, "ragna": 1.197, "kitsune": 1.003, "minotauro": 1.111, "boitata": 1.301, "cronos": 1.153, "atlas": 1.03, "anubis": 1.147, "sekhmet": 1.166, "odin": 1.204};
 const ANIM = {}, AKEY = { shard: 'golem', guardian: 'colossus' };
 // carregamento sob demanda: as poses não seguram o menu. Inimigos e bichos começam a baixar quando o menu abre; os campeões, quando entram na partida
 const ANIM_PEDIDO = new Set();
@@ -2736,7 +2737,6 @@ function drawCore(c) {
   for (let i = 0; i < 3; i++) { const a = time * 1.3 + i * 2.09; c.fillStyle = '#bfeaff'; c.save(); c.translate(Math.cos(a) * 32, -14 + Math.sin(a) * 10); c.rotate(a); c.fillRect(-2.5, -5, 5, 10); c.restore(); }
   c.restore();
   }
-  if (g.hero.dead) { c.font = '700 14px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; const t = `${SIM.HEROES[g.hero.id].name} renasce em ${Math.ceil(g.hero.respawn)}`; c.strokeText(t, x + 40, y - 150); c.fillStyle = '#bfe6ff'; c.fillText(t, x + 40, y - 150); }
 }
 function drawRange(c, x, y, r, ok = true) {
   c.fillStyle = ok ? 'rgba(240,213,140,.08)' : 'rgba(216,87,77,.1)'; circle(c, x, y, r); c.fill();
@@ -3403,7 +3403,7 @@ function hudUpdate() {
   bw.disabled = done;
   const h = g.hero, S = SIM.heroStats(h), D = SIM.HEROES[h.id];
   document.body.classList.toggle('lowhp', !h.dead && g.state === 'play' && h.hp / S.hp < .3);
-  { const dm = $('#deadmsg'), show = h.dead && g.state === 'play'; dm.hidden = !show; if (show) { const t = `${D.name} caiu<small>volta em ${Math.max(1, Math.ceil(h.respawn))} s</small>`; if (dm.innerHTML !== t) dm.innerHTML = t; } }
+  { const dm = $('#deadmsg'), show = h.dead && g.state === 'play'; dm.hidden = !show; if (show) { const n = Math.max(1, Math.ceil(h.respawn)), t = `${D.name} caiu<b>${n}</b><small>${n === 1 ? 'segundo' : 'segundos'} para voltar</small>`; if (dm.innerHTML !== t) dm.innerHTML = t; } }
   set('#h-name', D.name); set('#h-lvl', `${D.title} · nível ${h.lvl}`); for (const k of SIM.SLOTS) set('#' + k + '-name', D[k].name);
   if ($('#h-pas').dataset.h !== h.id + VFX_N()) { $('#h-pas').dataset.h = h.id + VFX_N(); $('#p-name').textContent = D.passive.name; $('#p-desc').textContent = `Passiva, ${D.passive.name}: ${D.passive.desc}`; $('.abp').setAttribute('aria-label', `Passiva: ${D.passive.name}`); abilityIcons(h.id); }
   set('#h-hp', h.dead ? `Caída · renasce em ${Math.ceil(h.respawn)}s` : `Vida ${Math.ceil(h.hp)}/${S.hp}`);
@@ -4040,7 +4040,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v89'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v94'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4193,15 +4193,15 @@ const TICK = 1 / 30, TPT = 2, DUEL_CMDS = ['place', 'upgrade', 'sell', 'buyItem'
 let duel = { on: false, wait: false };
 const duelSend = m => { try { sala2.conn?.send({ duel: m }); } catch {} };
 const duelSendFast = m => { try { (sala2.conn?.fast || sala2.conn?.send)?.({ duel: m }); } catch {} }; // turnos: canal sem fila quando há ligação direta
-function duelReset() { duel = { on: false, wait: false, host: !!sala2.host, foeHero: null, guest: null, go: null, rtt: Infinity, t0: 0, delay: 4, tick: 0, acc: 0, sent: -1, got: -1, foeAck: -1, lastPkt: 0, pend: [], mine: {}, theirs: {}, hash: {}, foeHash: {}, hashOut: null, stall: 0, bad: false, rsAt: null, rsDone: -1, rsLast: null, rsN: 0, rsOut: null, rsIn: null, rsPronto: null, rsT0: 0 }; }
+function duelReset() { duel = { on: false, wait: false, host: !!sala2.host, foeHero: null, guest: null, go: null, rtt: Infinity, t0: 0, delay: 4, tick: 0, acc: 0, sent: -1, got: -1, foeAck: -1, lastPkt: 0, pend: [], mine: {}, theirs: {}, hash: {}, foeHash: {}, partes: {}, foePartes: {}, nomes: null, hashOut: null, stall: 0, bad: false, rsAt: null, rsDone: -1, rsLast: null, rsN: 0, rsOut: null, rsIn: null, rsPronto: null, rsT0: 0 }; }
 function duelStart() { // os dois chegam aqui ao fim da contagem; a partida só anda depois da largada de quem criou a sala
   pvp.starting = 0; pvp.active = true; duel.wait = true; duel.t0 = performance.now();
   showOverlay(`<h2>Partida online</h2><div class="rule"></div><p>Ligando os dois lados…</p>`);
-  duelSend({ hi: heroId });
+  duelSend({ hi: heroId, v: VERSAO });
   const retry = setInterval(() => { // recado perdido na largada: chama de novo; sem resposta em 25 s, desiste
     if (!duel.wait || !pvp.active) return clearInterval(retry);
     if (performance.now() - duel.t0 > 25000) { clearInterval(retry); salaLog('o outro lado não respondeu à largada'); return pvpEnd(null, 'Não deu para ligar os dois lados. Criem outra sala.'); }
-    duelSend({ hi: heroId }); if (duel.host) { duelSend({ ping: performance.now() }); duelGo(); }
+    duelSend({ hi: heroId, v: VERSAO }); if (duel.host) { duelSend({ ping: performance.now() }); duelGo(); }
   }, 2000);
   if (duel.host) { for (const ms of [0, 400, 800, 1200]) setTimeout(() => duelSend({ ping: performance.now() }), ms); setTimeout(duelGo, 1600); } else if (duel.go) duelBegin(duel.go);
 }
@@ -4301,12 +4301,20 @@ function duelPacket(s) { // cada pacote repete os comandos que o outro lado aind
   const f = Math.max(0, duel.foeAck + 1, s - 59), c = {}; for (let t = f; t <= s; t++) if (duel.mine[t]) c[t] = duel.mine[t];
   const m = { t: s, f, a: duel.got, c }; if (duel.host && (duel.rsAt ?? duel.rsLast) != null) m.rs = duel.rsAt ?? duel.rsLast; if (duel.hashOut) { m.h = duel.hashOut; duel.hashOut = null; } duelSendFast(m); duel.lastPkt = performance.now();
 }
+function duelVersao(v) { // o outro lado abriu outra versão do jogo: com regras diferentes a partida se separaria, então ela nem começa
+  if (duel.versaoRuim) return; duel.versaoRuim = true; duel.wait = false;
+  const dele = typeof v === 'string' && /^v\d{1,4}$/.test(v) ? v : null, num = x => +String(x).slice(1);
+  duelSend({ hi: heroId, v: VERSAO, ack: 1 }); // para o outro lado também ver a diferença (se a versão dele já confere)
+  const onde = dele ? 'na ' + dele : 'numa versão antiga'; salaLog(`versões diferentes: você na ${VERSAO}, o outro ${onde}`);
+  const quem = dele && num(dele) > num(VERSAO) ? 'Recarregue a página (Ctrl+F5) para pegar a versão nova e chamem de novo.' : 'Peça para o outro jogador recarregar a página (Ctrl+F5) e chamem de novo.';
+  pvpEnd(null, `Vocês estão em versões diferentes do jogo: você na ${VERSAO}, o outro jogador ${onde}. Com regras diferentes a partida se separaria. ${quem}`);
+}
 function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
   if (!m || typeof m !== 'object' || !duel.pend) return;
-  if (typeof m.hi === 'string') { duel.foeHero = m.hi; if (!m.ack) duelSend({ hi: heroId, ack: 1 }); if (duel.goMsg) duelSend({ go: duel.goMsg }); else duelGo(); } // quem pede de novo recebe a largada de novo
+  if (typeof m.hi === 'string') { if (m.v !== VERSAO) return duelVersao(m.v); duel.foeHero = m.hi; if (!m.ack) duelSend({ hi: heroId, v: VERSAO, ack: 1 }); if (duel.goMsg) duelSend({ go: duel.goMsg }); else duelGo(); } // quem pede de novo recebe a largada de novo
   if (typeof m.ping === 'number') duelSend({ pong: m.ping });
   if (typeof m.pong === 'number') { const r = performance.now() - m.pong; if (r >= 0 && r < 60000) { duel.rtt = Math.min(duel.rtt, r); duel.ping = duel.ping == null ? r : duel.ping * .7 + r * .3; duel.pingLast = r; } duelGo(); }
-  if (m.go && !duel.host) { duel.go = m.go; if (duel.wait) duelBegin(m.go); }
+  if (m.go && !duel.host && !duel.versaoRuim) { duel.go = m.go; if (duel.wait) duelBegin(m.go); }
   if (Number.isInteger(m.t) && m.c && typeof m.c === 'object') {
     if (Number.isInteger(m.a)) duel.foeAck = Math.max(duel.foeAck, Math.min(m.a, duel.sent)); // até onde o outro lado já recebeu os meus
     const f = Number.isInteger(m.f) ? m.f : 0; // o pacote cobre os turnos f..t; chegando fora de ordem, um velho não acrescenta nada
@@ -4315,7 +4323,7 @@ function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
       for (const [t, cs] of Object.entries(m.c)) { const T = +t; if (Number.isInteger(T) && T > duel.got && T <= m.t && Array.isArray(cs) && cs.length <= 12) duel.theirs[T] = cs; }
       duel.got = m.t;
     }
-    if (Array.isArray(m.h) && Number.isInteger(m.h[0])) { duel.foeHash[m.h[0]] = m.h[1]; duelCompare(m.h[0]); }
+    if (Array.isArray(m.h) && Number.isInteger(m.h[0])) { duel.foeHash[m.h[0]] = m.h[1]; if (Array.isArray(m.h[2]) && m.h[2].length <= 40) (duel.foePartes ||= {})[m.h[0]] = m.h[2]; duelCompare(m.h[0]); }
     if (!duel.host && Number.isInteger(m.rs) && m.rs > duel.rsDone && m.rs !== duel.rsAt && m.rs > duel.tick / TPT) { duel.rsAt = m.rs; duel.rsT0 = performance.now(); } // quem criou a sala marcou o turno do conserto
   }
   if (duel.host && m.rsq != null) rsPedido(m.rsq);
@@ -4326,39 +4334,47 @@ function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
    As listas com id vão em ordem de id; os tiros (sem id) na ordem da própria regra, que é a mesma nos dois lados. Roda a cada 30 turnos (1 s). */
 function duelHash(T) {
   suaveSai(); // o desenho troca x/y por um instante; aqui tem de valer o número exato (normalmente já está devolvido)
-  const M = duel.M; let h = 0;
+  const M = duel.M, partes = [], nomes = []; let h = 0;
+  const parte = (nome, f) => { h = 0; f(); partes.push(h); nomes.push(nome); }; // cada parte tem o próprio retrato: no desencontro, diz qual parte ficou diferente
   const n = x => { h = Math.imul(h, 16777619) + (typeof x === 'number' ? Math.round(x * 100) | 0 : x === true ? 1 : x == null || x === false ? 0 : 2) | 0; };
   const s = x => { if (typeof x !== 'string') return n(x); n(x.length + 3); for (let i = 0; i < x.length; i++) n(x.charCodeAt(i)); }; // texto: tamanho e letras
   const porId = L => (L || []).slice().sort((a, b) => a.id - b.id), lista = (L, f) => { n((L || []).length); for (const u of L || []) f(u); };
   const quem = u => s(u ? u.id : null), corpo = u => { quem(u); n(u.x); n(u.y); n(u.hp); n(u.maxHp); n(u.stunT); n(u.slowT); n(u.slow); };
-  n(M.t); n(M.wave); n(M.countdown); n(M.nextId); n(M.seed); s(M.state); s(M.winner); n(M.sq.length); n(M.godAt); s(M.godNext); s(M.godLast);
-  lista(porId(M.neutrals), m => { corpo(m); s(m.type); n(m.sorte); n(m.acd); n(m.aggro); s(m.by); s(m.camp); }); // bichos da mata e o deus do covil
-  for (const c of M.camps) { n(c.spot); n(c.back); }
+  parte('relógio, rodada e deus do covil', () => { n(M.t); n(M.wave); n(M.countdown); n(M.nextId); n(M.seed); s(M.state); s(M.winner); n(M.sq.length); n(M.godAt); s(M.godNext); s(M.godLast); });
+  parte('bichos da mata', () => { lista(porId(M.neutrals), m => { corpo(m); s(m.type); n(m.sorte); n(m.acd); n(m.aggro); s(m.by); s(m.camp); }); for (const c of M.camps) { n(c.spot); n(c.back); } });
   for (const V of [M.b, M.r]) { // o que é do time (no 3v3 os três do time dividem): Núcleo, portões, torres e soldados
-    n(V.core.hp); n(V.core.maxHp); n(V.guardUntil); for (const x of V.siege) n(x);
-    lista(porId(V.gates), t => { n(t.id); n(t.hp); n(t.maxHp); });
-    lista(porId(V.towers), t => { n(t.id); n(t.sock); s(t.type); n(t.lvl); s(t.spec); n(t.hp); n(t.maxHp); n(t.cd); s(t.mode); n(t.shots); s(t.own); });
-    lista(porId(V.allies), a => { corpo(a); n(a.d); n(a.cd); n(a.lane); n(a.burnT); });
+    const time = V.side === 'b' ? 'azul' : 'vermelho';
+    parte('Núcleo, portões e torres do ' + time, () => { n(V.core.hp); n(V.core.maxHp); n(V.guardUntil); for (const x of V.siege) n(x);
+      lista(porId(V.gates), t => { n(t.id); n(t.hp); n(t.maxHp); });
+      lista(porId(V.towers), t => { n(t.id); n(t.sock); s(t.type); n(t.lvl); s(t.spec); n(t.hp); n(t.maxHp); n(t.cd); s(t.mode); n(t.shots); s(t.own); }); });
+    parte('soldados do ' + time, () => lista(porId(V.allies), a => { corpo(a); n(a.d); n(a.cd); n(a.lane); n(a.burnT); }));
   }
   for (const V of M.views) { // cada jogador: ouro, campeão (recargas, itens, talentos), inimigos que enxerga e tiros em voo
-    const H = V.hero; n(V.gold); n(V.kills); n(V.deaths); n(V.runeT); n(V.bot);
-    corpo(H); n(H.lvl); n(H.xp); n(H.dead); n(H.respawn); n(H.cd); n(H.qcd); n(H.wcd); n(H.rcd); n(H.tx); n(H.ty); s(H.focus);
-    lista(H.items, s); lista(H.talents, s); lista(H.perks, s); lista(H.buffs, b => { n(b.T); s(b.slot); });
-    lista(V.enemies, e => { quem(e); n(e.hp); });
-    lista(V.shots, o => { s(o.k); n(o.x); n(o.y); n(o.x0); n(o.y0); n(o.tx); n(o.ty); n(o.t); n(o.dur); n(o.dmg); quem(o.target); });
-    lista(V.zones, z => { n(z.x); n(z.y); n(z.T); }); lista(V.tbuffs, b => n(b.T)); n(V.pending.length);
+    const H = V.hero, nome = (SIM.HEROES[H.id]?.name || H.id) + ' (' + (V.side === 'b' ? 'azul' : 'vermelho') + ')';
+    parte('ouro e campeão de ' + nome, () => { n(V.gold); n(V.kills); n(V.deaths); n(V.runeT); n(V.bot);
+      corpo(H); n(H.lvl); n(H.xp); n(H.dead); n(H.respawn); n(H.cd); n(H.qcd); n(H.wcd); n(H.rcd); n(H.tx); n(H.ty); s(H.focus);
+      lista(H.items, s); lista(H.talents, s); lista(H.perks, s); lista(H.buffs, b => { n(b.T); s(b.slot); }); });
+    parte('inimigos na rota de ' + nome, () => lista(V.enemies, e => { quem(e); n(e.hp); }));
+    parte('tiros e áreas de ' + nome, () => { lista(V.shots, o => { s(o.k); n(o.x); n(o.y); n(o.x0); n(o.y0); n(o.tx); n(o.ty); n(o.t); n(o.dur); n(o.dmg); quem(o.target); });
+      lista(V.zones, z => { n(z.x); n(z.y); n(z.T); }); lista(V.tbuffs, b => n(b.T)); n(V.pending.length); });
   }
-  duel.hash[T] = h; duel.hashOut = [T, h]; delete duel.hash[T - 400]; delete duel.foeHash[T - 400]; duelCompare(T);
+  h = 0; for (const x of partes) h = Math.imul(h, 16777619) + x | 0; // o retrato do turno junta os das partes
+  duel.partes ||= {}; duel.foePartes ||= {}; duel.hash[T] = h; duel.partes[T] = partes; duel.nomes = nomes; duel.hashOut = [T, h, partes];
+  delete duel.hash[T - 400]; delete duel.foeHash[T - 400]; delete duel.partes[T - 400]; delete duel.foePartes[T - 400]; duelCompare(T);
 }
-function duelCompare(T) { if (T < duel.rsDone) return; /* retrato de antes do último conserto */ if (duel.hash[T] != null && duel.foeHash[T] != null && duel.hash[T] !== duel.foeHash[T]) duelBad(`os dois lados ficaram diferentes no turno ${T}`, T); }
-function duelBad(why, T) { // T: turno do retrato diferente. No duelo 1v1 a partida é consertada (rsMarca); no 3v3 e com comandos perdidos, só avisa
-  if (duel.bad) return; duel.bad = true; salaLog('fora de sincronia: ' + why);
+// no desencontro: quais partes ficaram diferentes (os dois lados têm a mesma versão, então as partes vêm na mesma ordem)
+function duelDif(meu, dele) { if (!Array.isArray(meu) || !Array.isArray(dele) || meu.length !== dele.length) return ''; const L = (duel.nomes || []).filter((_, i) => meu[i] !== dele[i]); return L.length ? L.slice(0, 4).join('; ') + (L.length > 4 ? ` e mais ${L.length - 4}` : '') : ''; }
+function duelCompare(T) { if (T < duel.rsDone) return; /* retrato de antes do último conserto */ if (duel.hash[T] != null && duel.foeHash[T] != null && duel.hash[T] !== duel.foeHash[T]) duelBad(`os dois lados ficaram diferentes no turno ${T}`, duelDif(duel.partes?.[T], duel.foePartes?.[T]), T); }
+function duelBad(why, onde, T) { // anota o que ficou diferente; T: turno do retrato diferente. No duelo 1v1 a partida é consertada (rsMarca); no 3v3 e com comandos perdidos, só avisa
+  if (duel.bad) return; duel.bad = true; salaLog('fora de sincronia: ' + why + (onde ? ' · diferente em: ' + onde : ''));
+  console.warn('fora de sincronia', why, onde || '(sem detalhe)');
+  store.set('desencontro', { versao: VERSAO, quando: new Date().toISOString(), porque: why, onde: onde || '', modo: duel.t3 ? '3v3' : '1v1' }); // o último, para quem for relatar o problema
   if (T != null && !duel.t3 && duel.on && duel.rsN < RS_MAX) {
     fx.push({ k: 'banner', txt: 'Consertando a partida', sub: 'Os dois lados ficaram diferentes. Quem criou a sala está mandando a partida certa; leva um instante.', life: 4, max: 4 });
     if (duel.host) rsMarca(); else duelSend({ rsq: T });
     return;
   }
-  fx.push({ k: 'banner', txt: 'Partida fora de sincronia', sub: 'Os dois lados podem estar vendo coisas diferentes. Comecem outra partida.', life: 6, max: 6 });
+  fx.push({ k: 'banner', txt: 'Partida fora de sincronia', sub: 'Os dois lados podem estar vendo coisas diferentes. Comecem outra partida.' + (onde ? ` (Diferente em: ${onde}.)` : ''), life: 6, max: 6 });
 }
 /* conserto de sincronia (duelo 1v1). Quem criou a sala marca um turno S um pouco à frente (nenhum dos dois chegou lá: o convidado nunca passa
    mais que a folga à frente), tira o retrato inteiro da partida no começo de S e manda compactado, em pedaços pelo canal confiável. O convidado
@@ -4614,7 +4630,7 @@ function t3GuestData(d, link) {
     if (Array.isArray(d.h)) { t3.foeHash = d.h; t3Compare(); }
   }
 }
-function t3Compare() { const h = t3.foeHash; if (h && t3.hash[h[0]] != null && t3.hash[h[0]] !== h[1]) duelBad(`diferente no turno ${h[0]}`); }
+function t3Compare() { const h = t3.foeHash; if (h && t3.hash[h[0]] != null && t3.hash[h[0]] !== h[1]) duelBad(`diferente no turno ${h[0]}`, duelDif(t3.partes?.[h[0]], Array.isArray(h[2]) && h[2].length <= 40 ? h[2] : null)); }
 function t3Packet(l) { // turnos que esta pessoa ainda não confirmou (no máximo 90 por pacote)
   const L = l.st; if (!L || !l.up) return; const f = L.ack + 1, t = Math.min(t3.T, f + 89), c = {}; for (let k = f; k <= t; k++) if (t3.turns[k]?.length) c[k] = t3.turns[k];
   l.fast({ t, f, c, q: L.seq, h: t3.hashOut || undefined });
@@ -4633,7 +4649,7 @@ function t3Step(dt, oculta) { // oculta: a aba está escondida e o passo vem de 
       if (t3.host) { for (const c of duel.pend) t3.out.push([t3.me, c]); duel.pend = []; t3.T = T; t3.turns[T] = t3.out; t3.out = []; for (const l of t3.links) t3Packet(l); }
       else if (t3.got < T) { duel.stall += dt; duel.acc = Math.min(duel.acc, TICK); return; }
       for (const x of t3.turns[T] || []) if (Array.isArray(x) && Number.isInteger(x[0])) duelExec(x[1], duel.M.views[x[0]]);
-      if (T % 30 === 0) { duelHash(T); t3.hash[T] = duel.hash[T]; duel.hashOut = null; if (t3.host) t3.hashOut = [T, t3.hash[T]]; else t3Compare(); delete t3.hash[T - 600]; }
+      if (T % 30 === 0) { duelHash(T); t3.hash[T] = duel.hash[T]; (t3.partes ||= {})[T] = duel.partes[T]; duel.hashOut = null; if (t3.host) t3.hashOut = [T, t3.hash[T], duel.partes[T]]; else t3Compare(); delete t3.hash[T - 600]; delete t3.partes[T - 600]; }
     }
     suaveAntes(); SIM.stepDuel(duel.M, TICK); duel.tick++; duel.acc -= TICK; duel.stall = 0;
   }
