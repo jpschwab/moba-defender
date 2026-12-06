@@ -53,11 +53,13 @@ const como = p => p.evaluate(() => ({ on: duel.on, ruim: !!duel.versaoRuim, avis
   await espera(3000);
   await P.C.evaluate(() => { duel.M.b.gold += 333; });
   await espera(4000);
-  const r = await Promise.all([P.H, P.C].map(p => p.evaluate(() => ({ bad: duel.bad, log: sala2.log.join(' | '), reg: store.get('desencontro'), banner: fx.filter(f => f.k === 'banner').map(f => f.sub).join(' | ') }))));
+  const r = await Promise.all([P.H, P.C].map(p => p.evaluate(() => ({ bad: duel.bad, log: sala2.log.join(' | '), reg: store.get('desencontro'), banner: fx.filter(f => f.k === 'banner').map(f => f.sub).join(' | '), ouroAzul: duel.M.b.gold }))));
   const ouro = x => /diferente em: ouro e campeão de [^|;]*\(azul\)/.test(x.log) && !/torres|bichos|soldados/.test(x.log.split('diferente em:')[1] || '');
-  check('ouro adulterado: os dois lados acusam e dizem que a diferença é no ouro do azul (e só ali)', r.every(x => x.bad && ouro(x)), JSON.stringify(r.map(x => x.log.slice(-160))));
-  check('o aviso na tela diz onde ficou diferente', r.every(x => /Diferente em: ouro e campeão/.test(x.banner)), r.map(x => x.banner).join(' || '));
-  check('o último desencontro fica guardado (versão, quando, onde) para quem for relatar', r.every(x => x.reg?.versao && x.reg?.quando && /ouro/.test(x.reg?.onde) && x.reg?.modo === '1v1'), JSON.stringify(r[1].reg));
+  // com o conserto (1v1), quem vê a diferença acusa e anota onde; quem criou a sala manda a partida certa e os dois voltam a ser iguais
+  check('ouro adulterado: quem viu acusa e diz que a diferença é no ouro do azul (e só ali)', r.some(ouro), JSON.stringify(r.map(x => x.log.slice(-160))));
+  check('a partida se conserta sozinha e o aviso na tela diz que voltou a ser a mesma', r.some(x => /partida consertada/.test(x.log)) && r.some(x => /voltaram a ver a mesma partida/.test(x.banner)), r.map(x => x.banner).join(' || '));
+  check('depois do conserto o ouro do azul é igual nos dois lados', r[0].ouroAzul === r[1].ouroAzul, JSON.stringify(r.map(x => x.ouroAzul)));
+  check('o último desencontro fica guardado (versão, quando, onde) para quem for relatar', r.some(x => x.reg?.versao && x.reg?.quando && /ouro/.test(x.reg?.onde) && x.reg?.modo === '1v1'), JSON.stringify(r.map(x => x.reg)));
   check('sem erros nas páginas', !P.erros.length, P.erros.join(' | ')); await P.fecha();
   await b.close();
   console.log(falhas ? `sincronia FALHOU (${falhas})` : 'sincronia ok'); process.exit(falhas ? 1 : 0);

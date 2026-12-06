@@ -1764,13 +1764,21 @@ const SIM = (() => {
       enemies: [], shots: [], events: [], zones: [], tbuffs: [], pending: [], queue: [], runeT: 0, maxWave: Infinity, arena: null, hk: 0, deaths: 0 };
     V.hero = { id: heroId, type: 'inv_' + heroId, hero: true, view: V, ...heroHome, tx: null, ty: null, lvl: 1, xp: 0, hp: L1.hp * 1.6, maxHp: L1.hp * 1.6, dead: false, respawn: 0, lastHit: -99, buffs: [], atk: 0,
       cd: 0, qcd: 0, wcd: 0, rcd: 0, ang: b ? -0.6 : 2.5, moving: false, dealt: 0, kills: 0, focus: null, items: [], talents: [], perks: [], lane: -1, d: 0, slow: 0, slowT: 0, stunT: 0, wave: 1, fighting: true, dr: 0 };
-    const acc = (k, get, set) => Object.defineProperty(V, k, { get, set, enumerable: true });
+    duelAcc(V, M, T);
+    return V;
+  }
+  function duelAcc(V, M, T) { // o que o jogador lê da partida (relógio, rodada, bichos) e do time (torres, soldados): é o mesmo objeto, não uma cópia
+    const side = V.side, b = side === 'b', core = V.core;
+    const acc = (k, get, set) => Object.defineProperty(V, k, { get, set, enumerable: true, configurable: true });
     for (const k of ['t', 'wave', 'countdown', 'nextId', 'neutrals', 'camps', 'seed', 'godAt', 'godLast', 'godNext', 'godWarn']) acc(k, () => M[k], v => { M[k] = v; });
     for (const k of ['towers', 'allies', 'guardUntil']) acc(k, () => T[k], v => { T[k] = v; });
     acc('state', () => M.state === 'over' ? (M.winner === side ? 'won' : 'lost') : M.state, v => { if (v === 'won' || v === 'lost') duelOver(M, v === 'won' ? side : b ? 'r' : 'b'); else if (M.state !== 'over') M.state = v; });
     acc('lives', () => Math.ceil(core.hp / DUEL.perLife), v => { core.hp = Math.max(0, Math.min(core.maxHp, v * DUEL.perLife)); if (core.hp <= 0) duelOver(M, b ? 'r' : 'b'); });
     acc('maxLives', () => core.maxHp / DUEL.perLife, v => { core.maxHp = v * DUEL.perLife; });
-    return V;
+  }
+  function duelRelink(M, T) { // partida recebida inteira do outro computador (conserto de sincronia): religa cada jogador à partida e ao time dele
+    for (const V of M.views) duelAcc(V, M, T[V.side]);
+    return M;
   }
   function duelOver(M, winner) {
     if (M.state === 'over') return; M.state = 'over'; M.winner = winner;
@@ -1948,7 +1956,7 @@ const SIM = (() => {
   API = { setMap, MAPA, SLOTS_J, LAIR, LAIRT, GOD_IDS, JUNGLE, SORTE, newTeam, viewsOf, BAL, W, H, BASE, SPAWN, MOUTH, LANES, LANE_ROUTES, LANE_NAMES, RIVER, CAMPS, SOCKETS, SOCK_BONUS, posAt, distTo, laneDist, ENEMIES, TOWERS, ORDER, TOWER_HP, HEROES, HERO_IDS, MAX_LVL, heroStats, xpTo,
     ITEMS, ITEM_SLOTS, TIERS, BUILDS, roleKey, buyPlan, suggest, owns, TALENTS, TALENT_BY_ID, GODS, godCount, heroHit, talentTier, talentPending, buyItem, sellItem, pickTalent,
     exactMath: { hyp, atan2, sin, cos }, roundGroups, rawGroups, HORDE, CLASSIC_WAVES, SURV, lateHp, ROUND_GOLD, NIVEIS, roundLanes, hpScale, newGame, HERO_DEF, heroDef, defPts: pts, defCut: cut, towerAt, canPlace, place, levelStats, stats, upgradeCost, upgrade, sellValue, sell,
-    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, stop, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, canBuild, DUEL }; return API;
+    CORE, startArena, ARENA, ARENA_NAMES: { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, earlyBonus, callWave, hurt, moveHero, orderAt, attackMove, stop, unitAt, cast, castQ, castW, castR, step, SLOTS, AIMED, towerBuff, PACKS, sendPack, receiveUnits, newDuel, stepDuel, duelRelink, canBuild, DUEL }; return API;
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
 </script>
@@ -4032,7 +4040,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v93'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v94'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
@@ -4185,7 +4193,7 @@ const TICK = 1 / 30, TPT = 2, DUEL_CMDS = ['place', 'upgrade', 'sell', 'buyItem'
 let duel = { on: false, wait: false };
 const duelSend = m => { try { sala2.conn?.send({ duel: m }); } catch {} };
 const duelSendFast = m => { try { (sala2.conn?.fast || sala2.conn?.send)?.({ duel: m }); } catch {} }; // turnos: canal sem fila quando há ligação direta
-function duelReset() { duel = { on: false, wait: false, host: !!sala2.host, foeHero: null, guest: null, go: null, rtt: Infinity, t0: 0, delay: 4, tick: 0, acc: 0, sent: -1, got: -1, foeAck: -1, lastPkt: 0, pend: [], mine: {}, theirs: {}, hash: {}, foeHash: {}, partes: {}, foePartes: {}, nomes: null, hashOut: null, stall: 0, bad: false }; }
+function duelReset() { duel = { on: false, wait: false, host: !!sala2.host, foeHero: null, guest: null, go: null, rtt: Infinity, t0: 0, delay: 4, tick: 0, acc: 0, sent: -1, got: -1, foeAck: -1, lastPkt: 0, pend: [], mine: {}, theirs: {}, hash: {}, foeHash: {}, partes: {}, foePartes: {}, nomes: null, hashOut: null, stall: 0, bad: false, rsAt: null, rsDone: -1, rsLast: null, rsN: 0, rsOut: null, rsIn: null, rsPronto: null, rsT0: 0 }; }
 function duelStart() { // os dois chegam aqui ao fim da contagem; a partida só anda depois da largada de quem criou a sala
   pvp.starting = 0; pvp.active = true; duel.wait = true; duel.t0 = performance.now();
   showOverlay(`<h2>Partida online</h2><div class="rule"></div><p>Ligando os dois lados…</p>`);
@@ -4257,6 +4265,7 @@ function duelStep(dt) { if (duel.t3) return t3Step(dt); // anda a partida em pas
         if (performance.now() - duel.lastPkt > 100) duelPacket(duel.sent);
         return;
       }
+      if (duel.rsAt === T && !rsTurno(T)) { duel.stall += dt; duel.acc = Math.min(duel.acc, TICK); return; } // conserto marcado para este turno: o convidado espera a partida chegar
       const mine = duel.mine[T] || [], theirs = duel.theirs[T] || [];
       for (const c of duel.host ? mine : theirs) duelExec(c, duel.M.b); // sempre azul primeiro, nos dois computadores
       for (const c of duel.host ? theirs : mine) duelExec(c, duel.M.r);
@@ -4290,7 +4299,7 @@ function suaveEntra() {
 function suaveSai() { for (const [u, x, y, temT, t] of suave.salvo) { u.x = x; u.y = y; if (temT) u.t = t; } suave.salvo.length = 0; } // devolve os números exatos
 function duelPacket(s) { // cada pacote repete os comandos que o outro lado ainda não confirmou (no máximo 4 s): se um se perder, o seguinte cobre
   const f = Math.max(0, duel.foeAck + 1, s - 59), c = {}; for (let t = f; t <= s; t++) if (duel.mine[t]) c[t] = duel.mine[t];
-  const m = { t: s, f, a: duel.got, c }; if (duel.hashOut) { m.h = duel.hashOut; duel.hashOut = null; } duelSendFast(m); duel.lastPkt = performance.now();
+  const m = { t: s, f, a: duel.got, c }; if (duel.host && (duel.rsAt ?? duel.rsLast) != null) m.rs = duel.rsAt ?? duel.rsLast; if (duel.hashOut) { m.h = duel.hashOut; duel.hashOut = null; } duelSendFast(m); duel.lastPkt = performance.now();
 }
 function duelVersao(v) { // o outro lado abriu outra versão do jogo: com regras diferentes a partida se separaria, então ela nem começa
   if (duel.versaoRuim) return; duel.versaoRuim = true; duel.wait = false;
@@ -4315,7 +4324,10 @@ function duelRecv(m) { // recado do outro lado: dado a conferir, nunca ordem
       duel.got = m.t;
     }
     if (Array.isArray(m.h) && Number.isInteger(m.h[0])) { duel.foeHash[m.h[0]] = m.h[1]; if (Array.isArray(m.h[2]) && m.h[2].length <= 40) (duel.foePartes ||= {})[m.h[0]] = m.h[2]; duelCompare(m.h[0]); }
+    if (!duel.host && Number.isInteger(m.rs) && m.rs > duel.rsDone && m.rs !== duel.rsAt && m.rs > duel.tick / TPT) { duel.rsAt = m.rs; duel.rsT0 = performance.now(); } // quem criou a sala marcou o turno do conserto
   }
+  if (duel.host && m.rsq != null) rsPedido(m.rsq);
+  if (!duel.host && Array.isArray(m.rsp)) rsPedaco(m.rsp);
 }
 /* retrato da partida neste turno (dos dois times), para saber se os computadores seguem iguais. Só entra estado da regra, lido campo a campo
    (nunca os de tela, que começam com _). Cada número vira inteiro (centésimos) e é misturado em ordem: h = h × 16777619 + n, em 32 bits.
@@ -4352,12 +4364,110 @@ function duelHash(T) {
 }
 // no desencontro: quais partes ficaram diferentes (os dois lados têm a mesma versão, então as partes vêm na mesma ordem)
 function duelDif(meu, dele) { if (!Array.isArray(meu) || !Array.isArray(dele) || meu.length !== dele.length) return ''; const L = (duel.nomes || []).filter((_, i) => meu[i] !== dele[i]); return L.length ? L.slice(0, 4).join('; ') + (L.length > 4 ? ` e mais ${L.length - 4}` : '') : ''; }
-function duelCompare(T) { if (duel.hash[T] != null && duel.foeHash[T] != null && duel.hash[T] !== duel.foeHash[T]) duelBad(`os dois lados ficaram diferentes no turno ${T}`, duelDif(duel.partes?.[T], duel.foePartes?.[T])); }
-function duelBad(why, onde) { // só avisa (não há conserto no meio da partida) e anota o que ficou diferente, para achar a causa
+function duelCompare(T) { if (T < duel.rsDone) return; /* retrato de antes do último conserto */ if (duel.hash[T] != null && duel.foeHash[T] != null && duel.hash[T] !== duel.foeHash[T]) duelBad(`os dois lados ficaram diferentes no turno ${T}`, duelDif(duel.partes?.[T], duel.foePartes?.[T]), T); }
+function duelBad(why, onde, T) { // anota o que ficou diferente; T: turno do retrato diferente. No duelo 1v1 a partida é consertada (rsMarca); no 3v3 e com comandos perdidos, só avisa
   if (duel.bad) return; duel.bad = true; salaLog('fora de sincronia: ' + why + (onde ? ' · diferente em: ' + onde : ''));
   console.warn('fora de sincronia', why, onde || '(sem detalhe)');
   store.set('desencontro', { versao: VERSAO, quando: new Date().toISOString(), porque: why, onde: onde || '', modo: duel.t3 ? '3v3' : '1v1' }); // o último, para quem for relatar o problema
+  if (T != null && !duel.t3 && duel.on && duel.rsN < RS_MAX) {
+    fx.push({ k: 'banner', txt: 'Consertando a partida', sub: 'Os dois lados ficaram diferentes. Quem criou a sala está mandando a partida certa; leva um instante.', life: 4, max: 4 });
+    if (duel.host) rsMarca(); else duelSend({ rsq: T });
+    return;
+  }
   fx.push({ k: 'banner', txt: 'Partida fora de sincronia', sub: 'Os dois lados podem estar vendo coisas diferentes. Comecem outra partida.' + (onde ? ` (Diferente em: ${onde}.)` : ''), life: 6, max: 6 });
+}
+/* conserto de sincronia (duelo 1v1). Quem criou a sala marca um turno S um pouco à frente (nenhum dos dois chegou lá: o convidado nunca passa
+   mais que a folga à frente), tira o retrato inteiro da partida no começo de S e manda compactado, em pedaços pelo canal confiável. O convidado
+   para em S, troca a partida dele pela recebida e os dois seguem com os comandos de S em diante, que os dois já têm. */
+const RS_MAX = 3, RS_PEDACO = 8000, RS_LIMITE = 4e6; // consertos por partida; tamanho de cada pedaço (o servidor de salas aceita 16 KB por recado); maior partida aceita
+function estadoCaminhos() {
+  const m = new Map(), anda = (o, cam, d) => { if (!o || typeof o !== 'object' || m.has(o) || d > 6) return; m.set(o, cam); for (const k of Object.keys(o).sort()) { const ds = Object.getOwnPropertyDescriptor(o, k); if (ds && !ds.get) anda(o[k], cam.concat(k), d + 1); } };
+  for (const k of Object.keys(SIM).sort()) if (SIM[k] && typeof SIM[k] === 'object') anda(SIM[k], [k], 0);
+  return m;
+}
+function estadoSalva(M) {
+  const T = {}; for (const V of M.views) T[V.side] ||= { towers: V.towers, allies: V.allies, guardUntil: V.guardUntil };
+  const fix = estadoCaminhos(), ids = new Map(), out = [];
+  const val = v => {
+    if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : { n: Object.is(v, -0) ? '-0' : String(v) };
+    if (v === undefined) return { u: 1 };
+    if (v === null || typeof v !== 'object') return v;
+    if (fix.has(v)) return { f: fix.get(v) };
+    if (ids.has(v)) return { r: ids.get(v) };
+    const i = out.length; ids.set(v, i); out.push(null);
+    if (Array.isArray(v)) out[i] = { a: v.map(val) };
+    else { const o = {}; for (const k of Object.keys(v)) if (k[0] !== '_') o[k] = Object.getOwnPropertyDescriptor(v, k).get ? { g: 1 } : val(v[k]); out[i] = { o }; }
+    return { r: i };
+  };
+  val({ M, T }); return JSON.stringify(out);
+}
+function estadoCarrega(txt) {
+  const out = JSON.parse(txt); if (!Array.isArray(out) || !out.length) return null;
+  const fixos = new Set(estadoCaminhos().keys()), objs = out.map(e => Array.isArray(e?.a) ? [] : {});
+  const pega = c => { if (!Array.isArray(c) || c.some(k => typeof k !== 'string' || /^(__proto__|prototype|constructor)$/.test(k))) return undefined; const o = c.reduce((o, k) => o != null && Object.hasOwn(o, k) ? o[k] : undefined, SIM); return fixos.has(o) ? o : undefined; }; // só objeto das tabelas fixas da regra
+  const val = v => v === null || typeof v !== 'object' ? v : Number.isInteger(v.r) ? objs[v.r] : 'f' in v ? pega(v.f) : typeof v.n === 'string' ? Number(v.n) : undefined;
+  out.forEach((e, i) => { if (Array.isArray(e?.a)) e.a.forEach((x, j) => objs[i][j] = val(x)); else if (e?.o && typeof e.o === 'object') for (const k of Object.keys(e.o)) if (k !== '__proto__') objs[i][k] = val(e.o[k]); });
+  const { M, T } = objs[0] || {}, ob = x => x && typeof x === 'object' && !Array.isArray(x), arr = Array.isArray;
+  if (!ob(M) || !ob(T) || !arr(M.views) || M.views.length !== 2 || M.b !== M.views[0] || M.r !== M.views[1] || !arr(M.neutrals) || !arr(M.camps) || !Number.isFinite(M.t)) return null; // tem de ter a forma de um duelo 1v1
+  for (const V of M.views) { const t = T[V?.side]; if (!ob(V) || !ob(V.hero) || !SIM.HERO_IDS.includes(V.hero.id) || !ob(V.core) || !arr(V.enemies) || !arr(V.shots) || !ob(t) || !arr(t.towers) || !arr(t.allies)) return null; }
+  if (M.b.side !== 'b' || M.r.side !== 'r') return null;
+  return SIM.duelRelink(M, T);
+}
+
+async function rsZip(txt) {
+  if (!window.CompressionStream) return 'j' + txt;
+  const u = new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let b = '';
+  for (let i = 0; i < u.length; i += 32768) b += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+  return 'z' + btoa(b);
+}
+async function rsUnzip(t) {
+  if (t[0] === 'j') return t.slice(1);
+  const b = atob(t.slice(1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  const rd = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), dec = new TextDecoder(); let out = '';
+  for (;;) { const { done, value } = await rd.read(); if (done) break; out += dec.decode(value, { stream: true }); if (out.length > 40 * RS_LIMITE) { rd.cancel(); throw new Error('grande demais'); } }
+  return out + dec.decode();
+}
+function rsMarca() { // só quem criou a sala
+  if (duel.rsAt != null || duel.rsN >= RS_MAX) return;
+  duel.rsAt = Math.floor(duel.tick / TPT) + duel.delay + 3; salaLog(`conserto marcado para o turno ${duel.rsAt}`);
+}
+function rsPedido(q) { // o convidado pede: q é o turno do retrato diferente (começa um conserto) ou o turno do conserto (manda os pedaços de novo)
+  if (!Number.isInteger(q)) return;
+  if (duel.rsOut && q === duel.rsOut.S) return rsManda();
+  if (q >= duel.rsDone && !duel.bad) { duel.bad = true; salaLog('o outro lado viu a partida diferente no turno ' + q); rsMarca(); }
+}
+function rsManda() { const o = duel.rsOut; if (o?.partes) o.partes.forEach((p, i) => duelSend({ rsp: [o.S, i, o.partes.length, p] })); }
+function rsTurno(S) { // no começo do turno S: quem criou a sala tira o retrato e segue; o convidado só segue com a partida recebida
+  if (duel.host) {
+    suaveSai(); const txt = estadoSalva(duel.M); duel.rsOut = { S }; duel.rsLast = S; duel.rsAt = null; duel.rsDone = S; duel.rsN++; duel.bad = false;
+    rsZip(txt).then(z => { if (duel.rsOut?.S !== S) return; const partes = []; for (let i = 0; i < z.length; i += RS_PEDACO) partes.push(z.slice(i, i + RS_PEDACO)); duel.rsOut.partes = partes; rsManda(); salaLog(`partida mandada para o conserto (${(z.length / 1024).toFixed(0)} KB)`); });
+    return true;
+  }
+  const P = duel.rsPronto;
+  if (P?.S === S) {
+    let M2 = null; try { M2 = estadoCarrega(P.txt); } catch (e) { console.warn('conserto: partida recebida inválida', e); }
+    duel.rsPronto = duel.rsIn = null; duel.rsAt = null;
+    if (!M2) { rsDesiste('a partida recebida veio com defeito'); return true; }
+    suaveSai(); suave.prev.clear(); duel.M = M2; g = duel.host ? M2.b : M2.r; selected = null; invSig = ''; // a partida agora é a recebida
+    duel.rsDone = S; duel.rsN++; duel.bad = false; salaLog(`partida consertada no turno ${S}`);
+    fx.push({ k: 'banner', txt: 'Partida consertada', sub: 'Os dois lados voltaram a ver a mesma partida.', life: 3, max: 3 }); refresh(true);
+    return true;
+  }
+  const t = performance.now() - duel.rsT0;
+  if (t > 20000) { duel.rsAt = null; rsDesiste('a partida certa não chegou'); return true; }
+  if (t > 3000 && performance.now() - (duel.rsPed || 0) > 3000) { duel.rsPed = performance.now(); duelSend({ rsq: S }); } // pedaço perdido: pede de novo
+  return false;
+}
+function rsPedaco(p) { // um pedaço da partida mandada por quem criou a sala: dado a conferir
+  const [S, i, n, txt] = p;
+  if (!Number.isInteger(S) || S !== duel.rsAt || !Number.isInteger(n) || n < 1 || n * RS_PEDACO > RS_LIMITE || !Number.isInteger(i) || i < 0 || i >= n || typeof txt !== 'string' || txt.length > RS_PEDACO) return;
+  if (duel.rsIn?.S !== S || duel.rsIn.n !== n) duel.rsIn = { S, n, partes: [], got: 0 };
+  const R = duel.rsIn; if (R.partes[i] == null) { R.partes[i] = txt; R.got++; }
+  if (R.got === n && !R.abrindo) { R.abrindo = true; rsUnzip(R.partes.join('')).then(t => { if (duel.rsAt === S) duel.rsPronto = { S, txt: t }; }, e => { console.warn('conserto: não abriu', e); if (duel.rsIn === R) duel.rsIn = null; }); }
+}
+function rsDesiste(why) {
+  salaLog('conserto falhou: ' + why);
+  fx.push({ k: 'banner', txt: 'Partida fora de sincronia', sub: 'Não deu para consertar. Os dois lados podem estar vendo coisas diferentes. Comecem outra partida.', life: 6, max: 6 });
 }
 function duelBar() { // faixa de cima: como está o outro time, e o ping da ligação
   const now = performance.now(); if (now - (duel.pingAt || 0) > 2000) { duel.pingAt = now; duelSend({ ping: now }); } // mede a ligação a cada 2 s durante a partida

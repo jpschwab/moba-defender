@@ -43,6 +43,8 @@ jobs:
         run: node testes/test_tela.js index.html
       - name: Duelo online (versão na largada, aviso do que ficou diferente)
         run: node testes/test_sincronia.js index.html
+      - name: Conserto de sincronia do duelo (duas páginas, rede simulada)
+        run: node testes/test_conserto.js index.html
 
   servidor:
     name: Servidor de salas
