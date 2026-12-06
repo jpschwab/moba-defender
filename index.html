@@ -1616,14 +1616,14 @@ const SIM = (() => {
     const P = D.passive || {};
     if (P.towerRegen && !h.dead && g.state === 'play') repairAround(g, h.x, h.y, P.tr, P.towerRegen * dt);
     if (h.dead) {
-      if (g.state === 'play' && (h.respawn -= dt) <= 0) { Object.assign(h, g.heroHome || HERO_HOME, { dead: false, hp: S.hp, lastHit: g.t, slow: 0, slowT: 0, stunT: 0, burnT: 0 }); g.events.push({ k: 'herorespawn', x: h.x, y: h.y }); }
+      if (g.state === 'play' && (h.respawn -= dt) <= 0) { Object.assign(h, g.heroHome || HERO_HOME, { dead: false, hp: S.hp, lastHit: g.t, slow: 0, slowT: 0, stunT: 0, burnT: 0, wind: null }); g.events.push({ k: 'herorespawn', x: h.x, y: h.y }); }
       return;
     }
     if (h.slowT > 0) { h.slowT -= dt; if (h.slowT <= 0) h.slow = 0; }
     if (h.burnT > 0) { h.burnT -= dt; hurt(h.burnG || g, h, h.burn * dt, 'magic', 0, h.burnSrc); if (h.dead) return; }
     const home = g.home || BASE; h.atCore = hyp(h.x - home.x, h.y - home.y) <= CORE.healR;
     h.hp = Math.min(S.hp, h.hp + ((g.t - h.lastHit > 3 ? CORE.regen : 0) + S.regen + (h.atCore ? S.hp * CORE.heal : 0)) * dt);
-    if (h.stunT > 0) { h.stunT -= dt; h.moving = false; return; }
+    if (h.stunT > 0) { h.stunT -= dt; h.moving = false; if (h.wind) { h.wind = null; h.cd = 0; } return; } // atordoado perde o golpe em preparo
     if (h.buf) { const b = h.buf; if (g.t > b.until) h.buf = null; else if (!(h[b.k + 'cd'] > 0)) { h.buf = null; cast(g, b.k, b.x, b.y); } } // habilidade guardada
     const F = h.focus != null ? hostiles(g).find(e => e.id === h.focus && e.hp > 0) : null, pad = F ? (F.ecore ? 40 : F.etower ? 20 : 0) : 0;
     if (h.focus != null && !F) h.focus = null;
@@ -1642,13 +1642,23 @@ const SIM = (() => {
     h.moving = h.tx != null;
     if (g.state !== 'play') return;
     h.cd -= dt;
+    if (h.wind) { // golpe em preparo: andar antes do último instante cancela e devolve o golpe; alvo morto ou fora de alcance também
+      const T = h.wind.tgt, tp = T.ecore ? 40 : T.etower || T.gate ? 20 : 0;
+      if (T.hp <= 0 || T.dead || hyp(T.x - h.x, T.y - h.y) - tp > S.range * 1.15 || (h.moving && h.wind.t > dt)) { h.wind = null; h.cd = 0; return; }
+      h.ang = atan2(T.y - h.y, T.x - h.x);
+      if ((h.wind.t -= dt) > 1e-9) return;
+      h.wind = null; heroFire(g, h, S, D, T); return;
+    }
     if (h.moving || h.cd > 0) return;
     let best = F && hyp(F.x - h.x, F.y - h.y) - pad <= S.range ? F : null, bd = S.range; // o alvo indicado tem prioridade
     if (!best) for (const e of g.enemies) { const d = hyp(e.x - h.x, e.y - h.y) - (ENEMIES[e.type].champ ? 40 : 0); if (e.hp > 0 && d <= bd) { bd = d; best = e; } } // prefere campeões
     if (!best) for (const m of g.neutrals) { const d = hyp(m.x - h.x, m.y - h.y); if (m.hp > 0 && (m.aggro || m.id === h.focus) && d <= bd) { bd = d; best = m; } } // neutro só se foi mandado caçar
     if (!best && (g.arena || g.duel)) { for (const t of [...g.etowers, ...(g.egates || []).filter(x => x.hp > 0)]) { const d = hyp(t.x - h.x, t.y - h.y) - 20; if (d <= bd) { bd = d; best = t; } } if (!best && hyp(g.ecore.x - h.x, g.ecore.y - h.y) - 40 <= bd) best = g.ecore; }
     if (!best) { h.cd = 0; return; }
-    h.ang = atan2(best.y - h.y, best.x - h.x); h.cd = S.rate; g.events.push({ k: 'hatk' }); // golpe: a tela mostra a pose de ataque
+    h.ang = atan2(best.y - h.y, best.x - h.x); h.cd = S.rate; h.wind = { t: S.rate * (D.melee ? 0.3 : 0.22), tgt: best }; // preparo: parte do tempo entre golpes (a tela mostra a pose de preparo)
+  }
+  function heroFire(g, h, S, D, best) { // o golpe sai
+    g.events.push({ k: 'hatk' }); // a tela mostra a pose do golpe
     if (best.etower || best.ecore) { if (D.melee) g.events.push({ k: 'slash', x: best.x, y: best.y, ang: h.ang }); else g.shots.push({ k: 'hero', hero: h.id, x: h.x, y: h.y - 14, ang: h.ang, target: best, speed: D.shot || 560, dmg: S.dmg, kind: D.kind, pierce: 0, src: h, bld: true }); if (D.melee) best.ecore ? hitECore(g, S.dmg) : hitETower(g, best, S.dmg); }
     else if (D.melee) { heroHit(g, h, best, S.dmg); g.events.push({ k: 'slash', x: best.x, y: best.y, ang: h.ang }); }
     else g.shots.push({ k: 'hero', hero: h.id, x: h.x, y: h.y - 14, ang: h.ang, target: best, speed: D.shot || 560, dmg: S.dmg, kind: D.kind, pierce: D.pierce || 0, src: h });
@@ -2560,6 +2570,7 @@ function anim(o) {
 function pickFrame(o, flying, stunned, size) {
   const oid = typeof o.id === 'number' ? o.id : 3; // qual pose mostrar agora
   if (stunned) return 0;
+  if (o.wind) return 4; // campeão preparando o golpe
   if (o._atk > 0) return o._atk > .5 ? 4 : 5;
   if (flying) return Math.floor(time * 9 + oid * .7) % 4;
   if (!(o._mvT > 0)) return 0;
@@ -3140,7 +3151,7 @@ function drain() {
   for (const V of SIM.viewsOf(g)) if (V !== g) {
     for (const ev of V.events) {
       if (ev.k === 'herodown' && g.team) { const meu = V.side === g.side; fx.push({ k: 'text', txt: `${V._nick || SIM.HEROES[V.hero.id].name} caiu`, col: meu ? '#ff9a88' : '#9be890', x: ev.x, y: ev.y - 60, life: 1.8, max: 1.8, font: '700 15px Cinzel, serif' }); if (meu) fx.push({ k: 'corpse', type: V.hero.id, x: ev.x, y: ev.y + 6, fall: 0, fx: 1, size: HSIZE[V.hero.id], life: 1, max: 1 }); }
-      if (!FOE_EV.has(ev.k)) continue; if (ev.k === 'hatk') { V.hero._atk = 1; continue; } foeEv.push(ev.k === 'ab' ? { ...ev, foe: true, id: V.hero.id } : ev);
+      if (!FOE_EV.has(ev.k)) continue; if (ev.k === 'hatk') { V.hero._atk = .5; continue; } foeEv.push(ev.k === 'ab' ? { ...ev, foe: true, id: V.hero.id } : ev);
     }
     V.events.length = 0;
   }
@@ -3236,7 +3247,7 @@ function drain() {
       case 'pop': fx.push({ k: 'ring', add: true, flat: true, x: ev.x, y: ev.y, r: ev.r, col: HERO_LOOK[ev.hero].ring, fill: true, w: 3, life: .35, max: .35 }); break;
       case 'incoming': fx.push(ev.inv ? { k: 'banner', txt: `${SIM.HEROES[ev.inv].name} invadiu!`, sub: 'O campeão adversário está vindo pelo portal. Derrote-o para ganhar ouro.', warn: true, life: 2.6, max: 2.6 }
         : { k: 'banner', txt: 'Tropas do adversário!', sub: `${ev.n} inimigos a mais saindo do portal`, warn: true, life: 2.2, max: 2.2 }); sound.play(ev.inv ? 'wave' : 'leak'); break;
-      case 'hatk': g.hero._atk = 1; break;
+      case 'hatk': g.hero._atk = .5; break; // o preparo já foi mostrado (wind): vai direto à pose do golpe
       case 'slash': fx.push({ k: 'slash', add: true, ...ev, life: .22, max: .22 }); spark(ev.x, ev.y - 16, '255,235,190', 4, 140); sound.play('slash'); break;
       case 'lvl':
         fx.push({ k: 'text', txt: 'Nível ' + ev.lvl, col: '#d9caff', x: g.hero.x, y: g.hero.y - 70, life: 1.4, max: 1.4, font: '700 16px Cinzel, serif' }, { k: 'ring', add: true, flat: true, x: g.hero.x, y: g.hero.y + 6, r: 55, col: '185,160,255', w: 3, life: .7, max: .7 });
@@ -4040,7 +4051,7 @@ function pvpLeave() {
 /* ---------- sala por código: liga dois jogadores por um servidor de recados (MQTT), sem depender da sala do Claude, que só aceita convidados.
    Já foi ligação direta entre os dois (PeerJS): falhava entre redes diferentes, porque os servidores de apoio públicos não respondem. ---------- */
 const sala2 = { st: '', code: '', typed: '', peer: null, conn: null, on: false, prev: null, acc: 0, log: [] };
-const VERSAO = 'v94'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
+const VERSAO = 'v95'; // aparece na janela Online: confirma que os dois lados abriram a mesma versão
 function salaLog(t) { sala2.log.push(new Date().toLocaleTimeString('pt-BR') + ' ' + t); if (sala2.log.length > 12) sala2.log.shift(); if ($('#d-pvp').open) pvpRender(); } // registro do que a sala fez, para um print mostrar onde parou
 // Salas por código: primeiro o servidor de salas próprio (Cloudflare Worker, ver servidor/); se ele não estiver configurado ou não responder,
 // o servidor de recados MQTT público, gratuito e sem garantia (só como reserva: lá qualquer um pode ouvir os tópicos).
